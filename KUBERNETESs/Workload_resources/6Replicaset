@@ -1,0 +1,41 @@
+
+apiVersion: apps/v1
+kind: ReplicaSet
+
+metadata:
+  name: frontend-rs
+  namespace: chatapp
+
+spec:
+  replicas: 2
+
+  selector:
+    matchLabels:
+      app: frontend-direct
+
+  template:
+    metadata:
+      labels:
+        app: frontend-direct
+
+    spec:
+      containers:
+        - name: frontend
+          image: nginx:1.27
+          ports:
+            - containerPort: 80
+
+Feature	Deployment	                        ReplicaSet
+Pod replicas	Manages via RS	              Maintains
+Rolling updates	Yes	                        No deployment-level rollout
+Rollback	Yes	                              No built-in revision rollout
+Version management	Yes	                    Limited
+Production usage Directly                    use	Usually indirectly
+
+kubectl apply -f replicaset.yaml
+
+kubectl get rs
+
+kubectl describe rs frontend-rs
+
+kubectl get pods -l app=frontend-direct

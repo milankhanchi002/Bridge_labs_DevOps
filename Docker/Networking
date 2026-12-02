@@ -1,0 +1,100 @@
+docker network ls --- bridge -- net name space docker se juda hua veth by default
+                      host.  -- Container host ka network hi use karta hai (alag NET namespace nahi
+                      none.  --  Koi network nahi, sirf lo (loopback)
+
+ip a show docker0
+ip -br link | grep veth
+
+docker network ls                          # bridge, host, none
+docker network inspect <net>               # network ki poori info
+docker network create <naam>               # apna network (DNS milega)
+docker run --network <net> ...             # container ko network mein daalo
+docker run --network host ...              # host ka network use
+docker run --network none ...              # koi network nahi
+docker run -p 8080:80 ...                  # port mapping HOST:CONTAINER
+docker port <container>                    # mapping dekho
+ip a show docker0                          # host ka bridge
+ip -br link | grep veth                    # veth wires
+sudo iptables -t nat -L DOCKER -n          # port mapping ka NAT rule
+sudo nsenter -t <PID> -n ip a              # container ke network ke andar
+
+┌──────────────────────── HOST (jenkins-controller) ────────────────────────┐
+│                                                                           │
+│   Container A              Container B                                    │
+│   ┌─────────────┐          ┌─────────────┐                                │
+│   │ eth0        │          │ eth0        │      ← container ke ANDAR      │
+│   │ 172.17.0.2  │          │ 172.17.0.3  │        (NET namespace)         │
+│   └──────┬──────┘          └──────┬──────┘                                │
+│          │ (veth pair = patch cable, ek sira andar, ek bahar)             │
+│   ┌──────┴──────┐          ┌──────┴──────┐                                │
+│   │ vethXXXX    │          │ vethYYYY    │      ← HOST ke upar            │
+│   └──────┬──────┘          └──────┬──────┘                                │
+│          └───────────┬────────────┘                                       │
+│               ┌──────┴───────┐                                            │
+│               │   docker0    │  ← virtual SWITCH (bridge) 172.17.0.1      │
+│               └──────┬───────┘                                            │
+│                      │  NAT (iptables)                                    │
+│               ┌──────┴───────┐                                            │
+│               │  eth0 (host) │  ← VM ka asli network card                 │
+│               └──────┬───────┘                                            │
+└──────────────────────┼────────────────────────────────────────────────────┘
+                       ▼
+                   INTERNET
+
+
+
+
+docker network ls
+ip a show docker0
+ip -br link | grep veth
+docker network inspect bridge
+
+docker network inspect bridge -f '{{range .Containers}}{{.Name}} -> {{.IPv4Address}}{{"\n"}}{{end}}'  ---short 
+
+docker run -d --name c1 alpine sleep infinity
+docker run -d --name c2 alpine sleep infinity
+
+docker exec c1 ip a 
+docker exec c2 ip a
+
+docker exec c1 ping -c 2 c2         # NAAM se: FAIL (bad address)
+
+
+#Apna network banao (DNS resolution ka jaadu)
+docker network create mynet
+docker run -d --name s1 --network mynet alpine sleep infinity
+docker run -d --name s2 --network mynet alpine sleep infinity
+
+docker exec s1 ping -c 2 s2          # NAAM se: KAAM KAREGA
+docker exec s1 cat /etc/resolv.conf  # nameserver 127.0.0.11
+
+#Host network 
+docker run --rm --network host alpine ip a
+docker run --rm --network host alpine hostname
+#Output mein VM ke asli interfaces (eth0, docker0) aur hostname jenkins-controller dikhega.
+# Is container ka alag NET namespace hai hi nahi, host ka hi use kar raha hai. Tez hota hai,
+# par isolation nahi milta
+
+
+#NOne
+docker run --rm --network none alpine ip a
+
+#PORT mapping
+docker run -d --name web -p 8080:80 nginx
+docker ps --format "table {{.Names}}\t{{.Ports}}"
+
+
+# Tarika 1: sabse aasan, har Docker version mein chalta hai
+docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' c2
+
+# Tarika 2: network ka naam bata ke
+docker inspect -f '{{.NetworkSettings.Networks.bridge.IPAddress}}' c2
+
+# Tarika 3: custom network pe
+docker inspect -f '{{.NetworkSettings.Networks.mynet.IPAddress}}' s1
+
+
+#static ip k lie 
+docker network create --subnet 172.20.0.0/24 mynet2
+docker run -d --name fixed --network mynet2 --ip 172.20.0.10 alpine sleep infinity
+docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' fixed

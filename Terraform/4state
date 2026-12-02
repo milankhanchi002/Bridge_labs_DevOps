@@ -1,0 +1,115 @@
+- What is terraform.tfstate?
+- Why Terraform needs state
+- How Terraform maps azurerm_resource_group.example to the real Azure Resource ID
+- What happens when infrastructure changes outside Terraform
+- Difference between configuration, state, and actual infrastructure
+
+
+
+                 main.tf
+                    │
+                    ↓
+              Terraform Core
+                    │
+          ┌─────────┴─────────┐
+          ↓                   ↓
+    Configuration          State
+          │                   │
+          └─────────┬─────────┘
+                    ↓
+              Dependency Graph
+                    │
+                    ↓
+                  PLAN
+                    │
+                    ↓
+                 APPLY
+                    │
+                    ↓
+             AzureRM Provider
+                    │
+                    ↓
+                  Azure
+                    │
+          ┌─────────┴──────────┐
+          ↓                    ↓
+ Resource Group          Storage Account
+
+
+##mian.tf file content as of now
+ terraform {
+  required_providers {
+    azurerm = {
+      source  = "hashicorp/azurerm"
+      version = "~> 5.0"
+    }
+  }
+}
+
+provider "azurerm" {
+  features {}
+}
+resource "azurerm_resource_group" "example" {
+  name     = "terraform-rg-practice"
+  location = "Central India"
+}
+resource "azurerm_storage_account" "example" {
+  name                     = "tfstorage12345"
+  location                 = azurerm_resource_group.example.location
+  resource_group_name      = azurerm_resource_group.example.name
+  account_tier             = "Standard"
+  account_replication_type = "LRS"
+}
+
+
+
+Terraform can manage existing managed resources instead of treating every plan like a brand-new deployment.
+
+
+.tf configuration
+       ↓
+State
+       ↓
+Refresh/read Azure
+       ↓
+Terraform Plan
+       ↓
+Apply
+       ↓
+Updated State
+
+
+
+commands ------->>>   terraform state rm azurerm_resource_group.example
+  -------->>>   terraform import azurerm_resource_group.example /subscriptions/.../resourceGroups/rg-existing
+
+
+IMPORT 
+  import {
+  to = azurerm_resource_group.app
+  id = "/subscriptions/.../resourceGroups/my-rg"
+}
+
+import {
+  to = azurerm_virtual_network.app
+  id = "/subscriptions/.../resourceGroups/my-rg/providers/Microsoft.Network/virtualNetworks/my-vnet"
+}
+
+pr phle configuration main.tf m honi chahie phir import kam kregi 
+OR terraform import azurerm_resource_group.example /subscriptions/.../resourceGroups/my-rg/providers/Microsoft.Network/virtualNetworks/my-vne
+
+
+
+
+
+
+State inspection- terraform state list
+- terraform state show
+
+State vs real Azure infrastructure
+Drift detection
+terraform state rm
+State refresh / reconciliation
+Remote state & locking — already covered practically
+State recovery / backup — concept
+Then Modules

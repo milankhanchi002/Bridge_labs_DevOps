@@ -1,0 +1,97 @@
+Ab imagine karo tumhare cluster mein 10 worker nodes hain.
+
+Tum chahte ho ki har node par:
+- Log collection agent run ho.
+- Monitoring agent run ho.
+- Network plugin ka component run ho.
+Kya tum 10 Deployments banaoge?
+
+Nahi.
+
+Iske liye DaemonSet hai.
+
+
+
+Agent	Purpose
+Fluent Bit	Logs collect karna
+Prometheus Node Exporter	Node metrics
+Datadog Agent	Monitoring
+CNI components	Cluster networking
+Security agents	Node-level security
+
+
+
+apiVersion: apps/v1
+kind: DaemonSet
+
+metadata:
+  name: log-agent
+  namespace: kube-system
+
+spec:
+  selector:
+    matchLabels:
+      app: log-agent
+
+  template:
+    metadata:
+      labels:
+        app: log-agent
+
+    spec:
+      containers:
+        - name: log-agent
+          image: fluent/fluent-bit:3.2
+
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "100Mi"
+
+            limits:
+              cpu: "500m"
+              memory: "256Mi"
+
+
+
+
+# DaemonSet create
+kubectl apply -f daemonset.yaml
+
+# DaemonSet list
+kubectl get daemonsets -A
+
+# Details
+kubectl describe daemonset log-agent -n kube-system
+
+# Agent Pods
+kubectl get pods -n kube-system -o wide
+
+# Logs
+kubectl logs <pod-name> -n kube-system
+
+# Delete
+kubectl delete daemonset log-agent -n kube-system
+
+
+
+
+Suppose 5 nodes hain lekin DaemonSet ke sirf 4 Pods hain.
+
+Check:
+kubectl get nodes
+kubectl get daemonset -n kube-system
+kubectl describe daemonset log-agent -n kube-system
+kubectl get pods -n kube-system -o wide
+
+
+Possible issues:
+- Node taints.
+- Node selector mismatch.
+- Resource constraints.
+- Node NotReady.
+- Pod scheduling failure.
+
+
+
+Agar application ke har user request ke liye multiple replicas chahiye, Deployment use karo. Agar har eligible node par ek agent chahiye, DaemonSet use karo.

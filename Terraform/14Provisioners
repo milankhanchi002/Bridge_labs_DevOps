@@ -1,0 +1,77 @@
+Provisioners allow Terraform to execute scripts or commands during resource creation or destruction. local-exec runs locally where Terraform executes, while remote-exec runs commands on a remote resource. They should generally be used as a last resort because Terraform works best through declarative provider resources.
+
+
+
+For example, instead of using a provisioner to install software on an Azure VM, production setups often use cloud-init, VM extensions, images, configuration management, or CI/CD.
+
+
+resource "azurerm_resource_group" "demo" {
+  name     = "rg-provisioner-demo"
+  location = "Central India"
+
+  provisioner "local-exec" {
+    command = "echo Resource Group created"
+  }
+}
+
+
+
+resource "azurerm_linux_virtual_machine" "example" {
+  # VM configuration...
+
+  connection {
+    type        = "ssh"
+    host        = self.public_ip_address
+    user        = "azureuser"
+    private_key = file("~/.ssh/id_rsa")
+  }
+
+  provisioner "remote-exec" {
+    inline = [
+      "sudo apt update",
+      "sudo apt install nginx -y"
+    ]
+  }
+}
+
+resource
+   │
+   ├── connection
+   │      └── HOW do I reach the VM?
+   │          ├── SSH
+   │          ├── IP
+   │          ├── username
+   │          └── private key
+   │
+   └── remote-exec
+          └── WHAT should I execute?
+              ├── apt update
+              └── install nginx
+
+
+
+provisioner "file" {
+  source      = "app.conf"
+  destination = "/tmp/app.conf"
+}
+
+
+
+
+Your Mac
+   │
+   │ app.conf
+   ▼
+Terraform
+   │
+   │ SSH
+   ▼
+Azure VM
+   │
+   └── /tmp/app.conf
+
+
+
+
+file doesn't normally mean "create a file on Azure Storage." It's about transferring a file to a remote machine, generally using the same remote connection mechanism used by remote-exec.
+And all three are provisioners, which Terraform recommends using only when a normal provider resource, cloud-init, VM extension, image, etc. isn't a better solution.

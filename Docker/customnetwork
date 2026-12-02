@@ -1,0 +1,112 @@
+                 Internet / Browser
+                        │  http://VM:8090
+                        ▼
+┌──────────────────────── HOST ────────────────────────┐
+│                                                      │
+│   frontend-net (172.x.1.0/24)   backend-net (172.x.2.0/24)
+│   ┌────────────────────────┐   ┌─────────────────────────┐
+│   │  [frontend]            │   │                         │
+│   │   nginx  :80 ──► 8090  │   │          [db]           │
+│   │       │                │   │        redis :6379      │
+│   │       ▼                │   │           ▲             │
+│   │   [backend] ◄──────────┼───┼───────────┘             │
+│   │   (eth0)               │   │   (eth1)                │
+│   └────────────────────────┘   └─────────────────────────┘
+│          backend = DONO networks mein (2 eth, 2 veth)    │
+└──────────────────────────────────────────────────────────┘
+
+frontend ──► backend  ✅  (same network: frontend-net)
+backend  ──► db       ✅  (same network: backend-net)
+frontend ──► db       ❌  (koi common network nahi)
+
+
+Command	Kaam
+docker network create <naam>	Naya network (naya bridge + DNS) banao
+docker network connect <net> <container>	Chalte container ko ek aur network mein jodo
+docker network disconnect <net> <container>	Container ko network se nikalo
+docker network ls / inspect	Dekho
+
+
+1.docker network create frontend-net
+docker network create backend-net
+docker network ls
+
+2: Database (sirf backend-net pe)
+--->docker run -d --name db --network backend-net redis:alpine
+
+3: Backend (pehle sirf backend-net pe)
+--->docker run -d --name backend --network backend-net nginx:alpine
+
+4: Frontend (sirf frontend-net pe, bahar ke liye port 8090)
+
+--->docker run -d --name frontend --network frontend-net -p 8090:80 nginx:alpine
+
+5.Abhi test karo (backend sirf ek network mein hai)
+
+--->docker exec frontend ping -c 2 backend    # ❌ bad address
+--->docker exec backend  ping -c 2 db         # ✅ chalega
+
+
+6.network connect
+Ab backend ko frontend-net mein bhi jodo:
+
+--->docker network connect frontend-net backend
+
+
+7.Aur dekho backend kin networks mein hai:
+
+--->docker inspect -f '{{range $name, $net := .NetworkSettings.Networks}}{{$name}} -> {{$net.IPAddress}}{{"\n"}}{{end}}' backend
+
+
+echo "--- 1. frontend -> backend (naam se) ---"
+docker exec frontend ping -c 2 backend
+
+echo "--- 2. backend -> db (naam se) ---"
+docker exec backend ping -c 2 db
+
+echo "--- 3. frontend -> db (BLOCKED hona chahiye) ---"
+docker exec frontend ping -c 2 -W 2 db
+
+echo "--- 4. backend -> db, redis port check ---"
+docker exec backend nc -z -w 2 db 6379 && echo "DB port OPEN"
+
+echo "--- 5. frontend se backend ka web page ---"
+docker exec frontend wget -qO- -T 3 http://backend | head -4
+
+echo "--- 6. Host se frontend ---"
+curl -s localhost:8090 | head -4
+
+
+8.  docker network disconnect frontend-net backend
+docker exec frontend ping -c 2 -W 2 backend     # ❌ ab phir fail
+docker exec backend  ping -c 2 db               # ✅ ab bhi chalega (backend-net pe hai)
+
+
+
+
+
+
+
+
+
+
+Step 10 (bonus): --internal network, DB ko internet se bhi kaato
+
+Abhi DB internet pe ja sakta hai (NAT ki wajah se). Secure setup mein DB ko internet nahi chahiye:
+
+bash
+docker network create --internal secure-net
+docker run --rm --network secure-net alpine ping -c 2 -W 2 8.8.8.8     # ❌ fail
+docker run --rm --network secure-net alpine ip route                   # default gateway nahi
+docker network rm secure-net
+
+--internal = us network pe MASQUERADE nahi lagta, to bahar ka raasta band. Production mein DB network aisa hi banate hain.
+
+Step 11 (bonus): Network alias
+
+Ek container ke ek se zyada naam rakh sakte ho:
+
+bash
+docker run -d --name api2 --network backend-net --network-alias api nginx:alpine
+docker exec db ping -c 1 api         # alias se bhi milega
+docker rm -f api2

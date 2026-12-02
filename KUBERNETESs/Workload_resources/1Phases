@@ -1,0 +1,122 @@
+Module 1: Architecture aur Cluster Setup
+Concept: control plane vs data plane, API server, etcd, scheduler, controller manager, kubelet, kube-proxy, runtime. Watch mechanism (components ek dusre se kaise baat karte hain), reconciliation loop, declarative vs imperative.
+Lab: AKS cluster, kubectl config, kube-system explore karna.
+Troubleshooting: kubectl get nodes NotReady ho to kya dekhein.
+(Isko pichle message mein cover kar diya hai. Bas deep-dive baki hai.)
+
+
+Module 2: Core Objects (sabse important)
+Concept: Pod internals (pause container, shared network/volume), ReplicaSet, Deployment, labels/selectors, namespaces, pod lifecycle aur states, probes, rolling update/rollback, imperative vs YAML.
+Lab: Pod, Deployment YAML likhna, update aur rollback karna.
+Troubleshooting: Pending, CrashLoopBackOff, ImagePullBackOff, OOMKilled. Har ka matlab aur fix.
+
+
+
+Module 3: Resources aur Scheduling
+Concept: requests vs limits, QoS classes (Guaranteed/Burstable/BestEffort), scheduler ka filter + score process, taints/tolerations, node affinity, ResourceQuota, LimitRange.
+Lab: Jaan-boojh kar pod Pending karwana aur describe se reason padhna.
+Troubleshooting: “Insufficient cpu”, OOMKilled vs CPU throttling ka farak.
+
+
+Module 4: Networking aur Services
+Concept: har pod ko apna IP, pod-to-pod communication, Service kaise kaam karta hai (ClusterIP, NodePort, LoadBalancer), Endpoints, kube-proxy, CoreDNS, NetworkPolicy.
+Lab: Frontend/backend pods, DNS se connect karna (curl backend-svc).
+Troubleshooting: Service ke endpoints empty hain to? Selector mismatch, readiness fail, DNS issue.
+
+
+Module 5: Configuration aur Storage
+Concept: env variables, ConfigMap, Secrets (aur Secret sirf base64 hota hai, encrypted nahi!), volumes, PV, PVC, StorageClass, dynamic provisioning, StatefulSet, DaemonSet, Job/CronJob.
+Lab: App ko config inject karna, MySQL ko persistent volume ke saath chalana, pod delete karke data bacha rehta hai ye dekhna.
+Troubleshooting: PVC Pending, mount errors, ConfigMap change ka pod par asar nahi hona.
+
+
+
+
+Module 6: Internet par expose karna
+Concept: Ingress vs Ingress Controller, ingress rules (host/path based), External DNS, TLS aur cert-manager (Let’s Encrypt). Aur Gateway API (Ingress ka naya successor).
+Lab: Ingress controller deploy, domain par app, HTTPS lagana.
+Troubleshooting: 404/502/503 ka matlab aur kahan dekhna.
+⚠️ Mere knowledge ke mutabiq community ingress-nginx project retire ho raha hai. Is module se pehle hum current status verify karenge, ki kaunsa controller lab mein use karein.
+
+
+
+Module 7: Scaling
+Concept: metrics-server kaise metrics laata hai, HPA ka formula, Cluster Autoscaler, requests ka HPA se connection (requests set nahi to HPA kaam nahi karta), VPA ka basic idea.
+Lab: Load generate karke pods 2 se 10 hote dekhna, phir node bhi badhna.
+Troubleshooting: HPA mein <unknown> metrics, scale up na hona.
+
+
+
+Module 8: Security aur RBAC
+Concept: authentication vs authorization, Role, ClusterRole, RoleBinding, ServiceAccount, Azure AD integration, pod security, image pull secrets.
+Lab: Read-only user banana, kubectl auth can-i se test karna.
+Troubleshooting: “Forbidden” errors padhna.
+
+
+
+
+Module 9: Observability aur CI/CD
+Concept: metrics vs logs vs events, Prometheus (pull model, scrape), Grafana, alerts, Helm, Jenkins pipeline se deploy, GitOps ka intro.
+Lab: Helm se Prometheus + Grafana, Nginx ConfigMap se multiple virtual hosts, Jenkins pipeline se deployment.
+Troubleshooting: etcd backup/restore, cluster upgrade, node drain/cordon.
+Bonus: Troubleshooting ka golden flow
+
+Ye ek habit bana le, ye har issue mein kaam aati hai:
+
+1. kubectl get pods              → Status kya hai?
+2. kubectl describe pod <name>   → Events section padho (sabse useful!)
+3. kubectl logs <pod> [--previous] → App ne kya bola?
+4. kubectl get events --sort-by=.lastTimestamp
+5. kubectl exec -it <pod> -- sh  → Andar jaake test karo   
+
+
+
+
+
+Module	Topics	Status
+1-3	Architecture, Pod, Deployment, Service, ConfigMap, Secret, PVC	Done
+4 (abhi)	Probes, Resources/limits, Namespace, DaemonSet (sab hands-on)	Ab
+5	Ingress controller, Ingress rules, External DNS, TLS ka intro	Next
+6	StatefulSet, Job/CronJob, HPA (autoscaling), labels/annotations	Baaki
+7	Troubleshooting drill (jaan-boojh ke app tod ke theek karna)	Baaki
+8	Poora 3-tier project, sab concepts use karke	Last
+
+
+
+
+
+
+
+Ab tumhare paas saari infra ready hai. Agla kaam ye hai ki in sabko ek dusre se jodna, aur ek ek step verify karte hue chalna.
+
+Pehle VMs ka role clear kar lo
+
+Agent VM wo hai jo pipeline chalayegi, isliye Docker build yahin hona chahiye. Controller VM me Docker hai to wo theek hai, par pipeline usme nahi chalegi. Controller VM ko tum admin box ki tarah use karo: az, kubectl se cluster check karna, manual kubectl apply, troubleshooting.
+SonarQube VM sirf analysis server hai.
+
+Step 1: Agent VM ko ready karo
+
+Usme Docker, Azure CLI aur kubectl install karo.
+Agent user ko docker group me daalo (sudo usermod -aG docker <user>), warna pipeline me "permission denied" aayega.
+.NET Sonar scanner ko Java chahiye, to Java 17 bhi install karo.
+Azure DevOps me agent pool me agent register karo aur check karo ki wo Online dikh raha hai.
+
+Step 2: Sonar ko Azure DevOps se jodo
+
+Agent VM se SonarQube ka URL (http://<ip>:9000) khulna chahiye. Nahi khulta to NSG me port 9000 allow karo.
+SonarQube me project banao aur ek token generate karo.
+Azure DevOps Marketplace se SonarQube extension install karo.
+Project Settings me SonarQube service connection banao (URL + token).
+
+Step 3: ACR service connection banao
+Project Settings me Docker Registry connection banao jo apne ACR ki taraf point kare. Uska naam wahi rakho jo pipeline YAML me use karoge.
+
+Step 4: Pehla pipeline, deploy ke bina
+Ek azure-pipelines.yml banao jisme sirf ye ho: Sonar prepare, build, Sonar analyze, quality gate, Docker build and push. Jab image ACR me dikh jaye, to CI complete hai. Deploy stage abhi mat jodo.
+
+Step 5: Manifests aur manual deploy
+Controller VM se az aks get-credentials karke cluster se connect karo. Repo me k8s/ folder banao aur ConfigMap, Secret, Postgres, backend, frontend aur Ingress ke manifests likho. Pehle inhe manually kubectl apply karke chalao, aur app chal jaye tab hi pipeline me deploy stage lagao.
+
+Is order ka fayda ye hai ki har step me ek hi cheez fail ho sakti hai, to debug karna aasan rehta hai.
+
+Chaho to Step 4 ka poora azure-pipelines.yml mai abhi likh deta hu. Bas ye batao ki repo me backend aur frontend ke folder ke naam kya hain aur Dockerfile kahan rakhi hai.

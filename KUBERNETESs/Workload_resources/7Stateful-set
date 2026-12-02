@@ -1,0 +1,137 @@
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: chatapp
+
+spec:
+  clusterIP: None
+
+  selector:
+    app: postgres
+
+  ports:
+    - port: 5432
+      targetPort: 5432
+---
+apiVersion: apps/v1
+kind: StatefulSet
+
+metadata:
+  name: postgres
+  namespace: chatapp
+
+spec:
+  serviceName: postgres
+  replicas: 1
+
+  selector:
+    matchLabels:
+      app: postgres
+
+  template:
+    metadata:
+      labels:
+        app: postgres
+
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16
+
+          ports:
+            - containerPort: 5432
+
+          env:
+            - name: POSTGRES_DB
+              value: chatappdb
+
+            - name: POSTGRES_USER
+              value: chatappadmin
+
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-secret
+                  key: password
+
+          volumeMounts:
+            - name: postgres-storage
+              mountPath: /var/lib/postgresql/data
+
+  volumeClaimTemplates:
+    - metadata:
+        name: postgres-storage
+
+      spec:
+        accessModes:
+          - ReadWriteOnce
+
+        storageClassName: managed-csi
+
+        resources:
+          requests:
+            storage: 10Gi
+
+
+Stateless application:
+
+Application ko apni permanent identity ya local disk par previous user data maintain karne ki requirement nahi hoti.
+
+Example:
+- Frontend
+- API
+- Authentication service (agar session state external store mein hai)
+Agar frontend Pod delete ho jaye, toh new Pod create karke traffic serve kar sakte ho.
+
+Stateful application:
+
+Application ko persistent data aur stable identity chahiye.
+
+Example:
+- PostgreSQL
+- MongoDB
+- Kafka
+- Elasticsearch
+Agar PostgreSQL Pod delete ho gaya, toh database ka data lose nahi hona chahiye.
+
+
+
+
+# StatefulSet deploy
+kubectl apply -f postgres-statefulset.yaml
+
+# StatefulSet list
+kubectl get statefulset
+
+# Pods
+kubectl get pods -l app=postgres
+
+# PVC check
+kubectl get pvc
+
+# PV check
+kubectl get pv
+
+# StatefulSet details
+kubectl describe statefulset postgres
+
+# Database logs
+kubectl logs postgres-0
+
+# Database Pod ke andar
+kubectl exec -it postgres-0 -- bash
+
+# PostgreSQL connection
+kubectl exec -it postgres-0 -- \
+  psql -U chatappadmin -d chatappdb
+
+
+
+  Agar Pod Running hai lekin DB connect nahi ho raha:
+- PostgreSQL process running hai?
+- Port 5432 listen kar raha hai?
+- Credentials correct hain?
+- Service selector correct hai?
+- NetworkPolicy traffic allow kar rahi hai?

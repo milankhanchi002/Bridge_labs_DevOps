@@ -1,0 +1,363 @@
+Variable
+"What should the environment be?"
+        ↓
+       dev
+
+Local
+"Based on that, what value should I reuse?"
+        ↓
+    myapp-dev
+
+
+
+    Variable = input. Local = derive/calculate/reuse that input internally.
+
+
+
+    locals {
+name_prefix="myapp-${var.environment}"
+}
+
+
+we will use -->. local.name_prefix 
+
+
+
+
+
+
+
+
+
+
+============================================================
+3. LOCALS
+============================================================
+
+WHAT IS A LOCAL?
+----------------
+
+- A local is an internal reusable value or calculation.
+- It helps avoid repeating the same expression.
+- Locals are internal to the Terraform module.
+- They are NOT user inputs.
+
+
+BASIC SYNTAX
+------------
+
+locals {
+  name_prefix = "myapp-${var.environment}"
+}
+
+
+REFERENCE
+---------
+
+local.name_prefix
+
+
+IMPORTANT:
+Use:
+
+local.name_prefix
+
+NOT:
+
+locals.name_prefix
+
+
+EXAMPLE
+-------
+
+variable "environment" {
+  type    = string
+  default = "dev"
+}
+
+locals {
+  name_prefix = "myapp-${var.environment}"
+}
+
+
+FLOW:
+
+var.environment
+       |
+       v
+local.name_prefix
+       |
+       v
+"myapp-dev"
+
+
+USE IN RESOURCE
+---------------
+
+resource "azurerm_resource_group" "app" {
+  name     = "${local.name_prefix}-rg"
+  location = var.location
+}
+
+
+WHY LOCALS ARE USEFUL
+---------------------
+
+Instead of repeating:
+
+"myapp-${var.environment}"
+
+many times, calculate it once:
+
+locals {
+  name_prefix = "myapp-${var.environment}"
+}
+
+
+Then reuse:
+
+local.name_prefix
+
+
+LOCALS CAN BE IN DIFFERENT FILES
+--------------------------------
+
+Locals can be written in:
+
+main.tf
+
+or:
+
+locals.tf
+
+or any other .tf file in the same module.
+
+
+Important:
+
+Terraform loads all .tf files in the same directory as one module.
+
+Therefore:
+
+main.tf
+variables.tf
+locals.tf
+outputs.tf
+
+all work together.
+
+
+LOCALS VS VARIABLES
+-------------------
+
+VARIABLE:
+
+- Input to Terraform.
+- Can receive values from:
+  - default
+  - terraform.tfvars
+  - .tfvars files
+  - -var
+  - etc.
+
+Example:
+
+var.environment
+
+
+LOCAL:
+
+- Internal calculation/reusable value.
+- Usually derived from variables, resources, data sources, etc.
+- Cannot be directly supplied using -var.
+
+Example:
+
+local.name_prefix
+
+
+LOCALS VS OUTPUTS
+-----------------
+
+LOCAL:
+
+    Internal value
+    ↓
+    Used inside Terraform configuration
+
+
+OUTPUT:
+
+    Exposes value
+    ↓
+    Used by users, automation, or other modules
+
+
+CORE IDEA
+---------
+
+LOCAL = Internal reusable calculation/value.
+
+
+============================================================
+4. QUICK COMPARISON
+============================================================
+
+VARIABLE
+--------
+Purpose:
+    Input
+
+Example:
+    var.environment
+
+
+LOCAL
+-----
+Purpose:
+    Internal reusable calculation
+
+Example:
+    local.name_prefix
+
+
+RESOURCE
+--------
+Purpose:
+    Create/manage infrastructure
+
+Example:
+    azurerm_resource_group.example
+
+
+DATA SOURCE
+-----------
+Purpose:
+    Read existing infrastructure
+
+Example:
+    data.azurerm_resource_group.existing
+
+
+OUTPUT
+------
+Purpose:
+    Expose a value
+
+Example:
+    output "resource_group_id"
+
+
+DYNAMIC
+-------
+Purpose:
+    Generate repeated nested blocks
+
+Example:
+    dynamic "security_rule"
+
+
+COUNT
+-----
+Purpose:
+    Multiple resource instances by index
+
+Example:
+    resource[0]
+    resource[1]
+
+
+FOR_EACH
+--------
+Purpose:
+    Multiple resource instances by key
+
+Example:
+    resource["dev"]
+    resource["prod"]
+
+
+============================================================
+5. MOST IMPORTANT REVISION LINES
+============================================================
+
+VARIABLE
+    = INPUT
+
+LOCAL
+    = INTERNAL CALCULATION / REUSABLE VALUE
+
+RESOURCE
+    = CREATE / MANAGE INFRASTRUCTURE
+
+DATA SOURCE
+    = READ EXISTING INFRASTRUCTURE
+
+OUTPUT
+    = EXPOSE VALUE
+
+COUNT
+    = MULTIPLE RESOURCES BY INDEX
+
+FOR_EACH
+    = MULTIPLE RESOURCES BY KEY
+
+DYNAMIC
+    = MULTIPLE NESTED BLOCKS INSIDE ONE RESOURCE
+
+
+============================================================
+6. SIMPLE COMPLETE FLOW
+============================================================
+
+Variable
+    |
+    | input
+    v
+Local
+    |
+    | calculated/reusable value
+    v
+Resource
+    |
+    | creates/manages infrastructure
+    v
+Output
+    |
+    | exposes useful value
+    v
+User / Automation / Another Module
+
+
+For repeated nested configuration:
+
+Variable/Data
+      |
+      v
+Dynamic block
+      |
+      +---- nested block 1
+      +---- nested block 2
+      +---- nested block 3
+
+
+============================================================
+END OF NOTES
+============================================================
+
+
+
+
+
+
+You already covered:
+1. ✅ Variables
+2. ✅ Variable types
+3. ✅ Functions
+4. ✅ Locals
+5. ✅ Outputs
+6. ✅ Data sources
+7. ✅ Dependencies (depends_on)
+8. ✅ count
+9. ✅ for_each
+10. ✅ Dynamic blocks

@@ -1,0 +1,29 @@
+VARIABLES
+| Method | Where value is written | Example |
+|---|---|---|
+| 1. Hardcoded | `main.tf` | `location = "Central India"` |
+| 2. Variable default | `variables.tf` | `default = "Central India"` |
+| 3. `terraform.tfvars` | `terraform.tfvars` | `location = "Central India"` |
+| 4. `-var` | CLI command | `terraform plan -var="location=East US"` |
+| 5. `-var-file` | Custom `.tfvars` file | `terraform plan -var-file="dev.tfvars"` |
+
+
+
+main.tf
+   │
+   │ location = var.location
+   ↓
+Terraform asks:
+"What is var.location?"
+   │
+   ├── terraform.tfvars
+   │
+   ├── -var-file="dev.tfvars"
+   │
+   ├── -var="location=East US"
+   │
+   └── variables.tf → default
+
+
+
+   

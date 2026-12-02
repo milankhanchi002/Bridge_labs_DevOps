@@ -1,0 +1,32 @@
+docker ps                      # chalte containers
+docker ps -a                   # sab containers
+docker start <naam>            # band container ko chalao
+docker stop <naam>             # chalte container ko roko
+docker run -d --name <naam> <image> <command>   # NAYA container banao
+docker rm -f <naam>            # container delete
+
+
+
+
+docker ps              # sirf running containers
+docker ps -a           # sab containers (running + stopped)
+docker ps -a --format "table {{.ID}}\t{{.Names}}\t{{.Image}}\t{{.Status}}"   # clean table
+
+docker images
+
+docker run -d --name alpine-test alpine sleep 3600
+docker ps
+
+sudo ls -l /proc/$$/ns
+
+PID=$(docker inspect -f '{{.State.Pid}}' alpine-test)
+echo "Container ka host pe PID = $PID"
+sudo ls -l /proc/$PID/ns
+
+PID=$(docker inspect -f '{{.State.Pid}}' alpine-test)
+echo "=== HOST ===";      sudo readlink /proc/1/ns/{pid,net,mnt,uts,ipc,user,cgroup}
+echo "=== CONTAINER ==="; sudo readlink /proc/$PID/ns/{pid,net,mnt,uts,ipc,user,cgroup}
+
+
+PID=$(docker inspect -f '{{.State.Pid}}' alpine-test)
+sudo lsns -p $PID

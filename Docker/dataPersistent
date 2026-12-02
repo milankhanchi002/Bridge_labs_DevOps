@@ -1,0 +1,137 @@
+Practical
+Step 1: Data lost hone ka proof
+bash
+docker run -d --name lose-test alpine sleep infinity
+docker exec lose-test sh -c 'echo "important data" > /data.txt'
+docker exec lose-test cat /data.txt        # ✅ dikhega
+
+Pehle stop/start (data bachna chahiye):
+
+bash
+docker stop lose-test && docker start lose-test
+docker exec lose-test cat /data.txt        # ✅ abhi bhi hai
+
+Ab rm karke dobara banao:
+
+bash
+docker rm -f lose-test
+docker run -d --name lose-test alpine sleep infinity
+docker exec lose-test cat /data.txt        # ❌ No such file
+
+Seekha: data container ke saath jaata hai, image ke saath nahi.
+
+
+
+
+
+
+Step 2: Named Volume (sabse important)
+bash
+docker volume create mydata
+docker volume ls
+docker volume inspect mydata
+
+inspect mein dhyan do:
+
+json
+"Mountpoint": "/var/lib/docker/volumes/mydata/_data",
+"Driver": "local"
+
+Ye wahi /var/lib/docker/volumes/ hai jo pichle topic mein dekha tha.
+
+Container mein lagao aur data likho:
+
+bash
+---docker run -d --name v1 -v mydata:/data alpine sleep infinity
+---docker exec v1 sh -c 'echo "saved in volume" > /data/file.txt'
+
+Host se dekho:
+
+bash
+---sudo cat /var/lib/docker/volumes/mydata/_data/file.txt
+
+Ab container delete karo, data check karo:
+
+bash
+---docker rm -f v1
+---sudo cat /var/lib/docker/volumes/mydata/_data/file.txt      # ✅ abhi bhi hai
+
+Naye container se wahi data padho:
+
+bash
+---docker run --rm -v mydata:/data alpine cat /data/file.txt
+
+saved in volume dikhega. Container naya, data purana. Yahi persistence hai.
+
+-v  mydata : /data
+    │         └─ container ke ANDAR ka path
+    └────────── volume ka naam (host pe Docker sambhalta hai)
+
+
+
+
+
+
+    ===================================================================
+# Writable layer container ke saath marti hai (rm = data gaya)
+ 
+# --- Data lost proof ---
+docker run -d --name lose-test alpine sleep infinity
+docker exec lose-test sh -c 'echo "important data" > /data.txt'
+docker stop lose-test && docker start lose-test
+docker exec lose-test cat /data.txt                   # abhi hai
+docker rm -f lose-test
+docker run -d --name lose-test alpine sleep infinity
+docker exec lose-test cat /data.txt                   # gayab
+docker rm -f lose-test
+ 
+# --- Named volume ---
+docker volume create mydata
+docker volume ls
+docker volume inspect mydata                          # Mountpoint
+docker run -d --name v1 -v mydata:/data alpine sleep infinity
+docker exec v1 sh -c 'echo "saved in volume" > /data/file.txt'
+sudo cat /var/lib/docker/volumes/mydata/_data/file.txt
+docker rm -f v1
+docker run --rm -v mydata:/data alpine cat /data/file.txt     # data bacha
+docker volume rm mydata
+docker volume ls -f dangling=true                     # unused volumes
+docker volume prune                                   # dhyan se
+ 
+# --- Bind mount ---
+mkdir -p ~/mysite
+echo "<h1>Hello from HOST folder</h1>" > ~/mysite/index.html
+docker run -d --name bind-test -p 8095:80 -v ~/mysite:/usr/share/nginx/html:ro nginx
+curl -s localhost:8095
+echo "<h1>Changed LIVE</h1>" > ~/mysite/index.html
+curl -s localhost:8095                                # turant badla
+docker exec bind-test cat /usr/share/nginx/html/index.html
+docker exec bind-test sh -c 'echo hack > /usr/share/nginx/html/index.html'   # Read-only error
+docker inspect -f '{{json .Mounts}}' bind-test | python3 -m json.tool
+docker rm -f bind-test
+rm -rf ~/mysite
+# :ro = read-only, path absolute hona chahiye
+ 
+# --- tmpfs (RAM) ---
+docker run -d --name tmp-test --tmpfs /cache alpine sleep infinity
+docker exec tmp-test sh -c 'echo "secret" > /cache/temp.txt; cat /cache/temp.txt; df -h /cache'
+docker restart tmp-test
+docker exec tmp-test ls /cache                        # khaali
+docker rm -f tmp-test
+ 
+# --- Volume share ---
+docker volume create shared
+docker run -d --name writer -v shared:/data alpine sh -c 'echo "from writer" > /data/shared.txt; sleep infinity'
+docker run --rm -v shared:/data alpine cat /data/shared.txt
+docker rm -f writer
+docker volume rm shared
+ 
+# --- Volume ka backup ---
+mkdir -p ~/backup
+docker run --rm -v <volume>:/source -v ~/backup:/backup alpine tar czf /backup/backup.tar.gz -C /source .
+ls -lh ~/backup
+ 
+# --- Lamba syntax ---
+docker run --mount type=volume,src=<vol>,dst=/path <image>
+ 
+# Kab kya: DB data = Named Volume, code/config dev = Bind Mount, temp/secret = tmpfs

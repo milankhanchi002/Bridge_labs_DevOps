@@ -1,0 +1,28 @@
+Manual Azure change
+       ↓
+Drift
+       ↓
+terraform plan
+       ↓
+Terraform wants to fix Azure
+       ↓
+terraform plan -refresh-only
+       ↓
+Detect drift without changing Azure
+       ↓
+terraform apply -refresh-only
+       ↓
+State updated
+       ↓
+Normal plan
+       ↓
+Config still determines desired state
+
+
+terraform apply -refresh-only updates Terraform's state to match the real infrastructure 
+without modifying the infrastructure.
+
+
+
+Refresh-only is used to detect and reconcile drift between Terraform state and real infrastructure without 
+making changes to the infrastructure itself.

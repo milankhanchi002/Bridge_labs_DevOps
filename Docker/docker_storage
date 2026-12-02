@@ -1,0 +1,8 @@
+/var/lib/docker/
+│
+├── overlay2/      ← IMAGE LAYERS + container ki files (asli data yahin, sabse bada)
+├── image/         ← Layers ka catalog/index (kaunsi layer kis image ki)
+├── containers/    ← Har container ki config + LOGS
+├── volumes/       ← Permanent data (container delete ho jaye tab bhi bacha rehta hai)
+├── network/       ← Network ka database
+└── buildkit/, plugins/, tmp/ ...   ← baaki kaam ki cheezein

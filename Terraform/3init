@@ -1,0 +1,409 @@
+1. Check Terraform installation
+2. Check Azure CLI authentication
+3. Check active subscription
+4. Create Terraform project directory
+5. Create terraform block
+6. Declare AzureRM provider
+7. terraform init
+8. Inspect what init actually downloaded
+9. terraform providers
+10. Then create our FIRST Azure resource
+
+
+
+TERRAFORM LEARNING — SUMMARY SO FAR
+1. WHAT IS TERRAFORM?
+- Terraform is an Infrastructure as Code (IaC) tool.
+- We describe desired infrastructure in configuration files instead of manually creating resources through Azure Portal.
+- Terraform is not Azure:
+- Terraform = tool that manages infrastructure
+- Azure = cloud platform where infrastructure exists.
+
+
+2. TERRAFORM HIGH-LEVEL ARCHITECTURE
+Terraform Configuration (.tf)
+          ↓
+    Terraform Core
+          ↓
+   Dependency Graph
+          ↓
+        Plan
+          ↓
+       Apply
+          ↓
+   Provider Plugin
+          ↓
+    AzureRM Provider
+          ↓
+      Azure API
+          ↓
+         ARM
+          ↓
+Azure Resource Provider
+          ↓
+   Actual Azure Resource
+
+
+Terraform also maintains State:
+Configuration + Terraform State + Current Infrastructure
+                         ↓
+               Terraform determines changes
+                         ↓
+                       Plan
+
+
+3. TERRAFORM CORE VS PROVIDER
+Terraform Core is responsible for:
+- Reading .tf configuration
+- Reading state
+- Building dependency graph
+- Creating execution plan
+- Determining required changes
+- Orchestrating resource operations
+- Updating state
+
+Provider:
+
+- A plugin that knows how to communicate with a particular platform/API.
+
+Examples:
+
+- AzureRM Provider → Azure
+- AWS Provider → AWS
+- Google Provider → GCP
+
+For Azure we use:
+
+hashicorp/azurerm
+
+
+4. REQUIRED_PROVIDERS
+
+Example:
+
+terraform {
+  required_providers {
+    azurerm = {
+      source  = "hashicorp/azurerm"
+      version = "~> 5.0"
+    }
+  }
+}
+
+Meaning:
+
+- azurerm = local Terraform provider name
+- hashicorp/azurerm = provider source
+- ~> 5.0 = use a compatible 5.x provider version
+
+
+5. PROVIDER BLOCK
+
+Example:
+
+provider "azurerm" {
+  features {}
+}
+
+This configures the AzureRM provider.
+
+Mental model:
+
+required_providers
+        ↓
+Which provider do I need?
+
+provider block
+        ↓
+How should that provider be configured?
+
+
+6. TERRAFORM INIT
+
+Command:
+
+terraform init
+
+Terraform:
+
+1. Reads provider requirements.
+2. Finds the AzureRM provider.
+3. Downloads the provider plugin.
+4. Installs it locally.
+5. Creates .terraform/.
+6. Creates .terraform.lock.hcl.
+
+Our installed provider:
+
+hashicorp/azurerm v5.8.0
+
+The actual provider binary is installed under:
+
+.terraform/providers/
+
+
+7. TERRAFORM PROVIDERS
+
+Command:
+
+terraform providers
+
+Purpose:
+
+- Shows which providers the current configuration requires.
+
+Example:
+
+provider[registry.terraform.io/hashicorp/azurerm] ~> 5.0
+
+
+8. TERRAFORM FMT
+
+Command:
+
+terraform fmt
+
+Purpose:
+
+- Automatically formats Terraform files.
+- Makes HCL consistent and readable.
+- Does not create or modify Azure infrastructure.
+
+
+9. TERRAFORM VALIDATE
+
+Command:
+
+terraform validate
+
+Purpose:
+
+- Checks whether the Terraform configuration is structurally valid.
+- Does not create resources.
+
+validate != create resources
+
+
+10. RESOURCE BLOCK
+
+We created:
+
+resource "azurerm_resource_group" "example" {
+  name     = "terraform-practice-rg"
+  location = "Central India"
+}
+
+Important:
+
+resource "azurerm_resource_group" "example"
+         |                     |
+         |                     └── Terraform local name
+         └── AzureRM resource type
+
+
+name = "terraform-practice-rg"
+
+is the actual Azure Resource Group name.
+
+Therefore:
+
+Terraform address:
+azurerm_resource_group.example
+
+Azure resource name:
+terraform-practice-rg
+
+These are different concepts.
+
+
+11. TERRAFORM PLAN
+
+Command:
+
+terraform plan
+
+Terraform calculates what needs to change.
+
+For a new resource:
+
++ azurerm_resource_group.example
+
+"+" means:
+
+Create
+
+Conceptually:
+
+Configuration
+      +
+State
+      +
+Current Azure information
+      ↓
+Terraform calculates difference
+      ↓
+Plan
+
+Plan does NOT create the resource.
+
+
+12. TERRAFORM APPLY
+
+Command:
+
+terraform apply
+
+Then confirm:
+
+yes
+
+Behind the scenes:
+
+terraform apply
+      ↓
+Terraform Core
+      ↓
+AzureRM Provider
+      ↓
+Azure API
+      ↓
+ARM
+      ↓
+Azure Resource Provider
+      ↓
+Resource Group created
+
+Our Resource Group was successfully created.
+
+
+13. VERIFYING THROUGH AZURE CLI
+
+Command:
+
+az group show --name terraform-practice-rg -o json
+
+Purpose:
+
+- Independently verify that the resource exists in Azure.
+
+This demonstrated:
+
+Terraform
+   ↓
+AzureRM Provider
+   ↓
+Azure
+
+
+14. TERRAFORM STATE
+
+Terraform maintains information about infrastructure it manages.
+
+Conceptually:
+
+main.tf
+  ↓
+Desired configuration
+
+terraform.tfstate
+  ↓
+Terraform's recorded knowledge of managed infrastructure
+
+State allows Terraform to understand:
+
+"What resources am I already managing?"
+
+We are learning this next.
+
+Command:
+
+terraform state list
+
+Expected resource:
+
+azurerm_resource_group.example
+
+
+15. MOST IMPORTANT MENTAL MODEL
+
+              Terraform
+                  |
+       +----------+----------+
+       ↓                     ↓
+ Configuration              State
+  "What I want"       "What I manage/know"
+       |                     |
+       +----------+----------+
+                  ↓
+           Terraform Core
+                  ↓
+          Dependency Graph
+                  ↓
+                PLAN
+                  ↓
+               APPLY
+                  ↓
+          AzureRM Provider
+                  ↓
+             Azure API
+                  ↓
+                ARM
+                  ↓
+        Actual Azure Resource
+                  ↓
+          State is updated
+
+
+16. COMMANDS LEARNED SO FAR
+
+terraform init
+→ Initialize project and install providers
+
+terraform providers
+→ Show required providers
+
+terraform fmt
+→ Format Terraform files
+
+terraform validate
+→ Validate configuration
+
+terraform plan
+→ Preview infrastructure changes
+
+terraform apply
+→ Apply/create/update infrastructure
+
+terraform state list
+→ Show resources tracked by Terraform
+
+az group show
+→ Verify resource directly in Azure
+
+
+17. CURRENT PROJECT
+
+terraform-azure-lab/
+|
+├── main.tf
+├── .terraform/
+└── .terraform.lock.hcl
+
+Azure currently contains:
+
+terraform-practice-rg
+
+Terraform manages it as:
+
+azurerm_resource_group.example
+
+
+18. NEXT CONCEPT
+
+Next we should learn Terraform State in detail:
+
+- What is terraform.tfstate?
+- Why Terraform needs state
+- How Terraform maps azurerm_resource_group.example to the real Azure Resource ID
+- What happens when infrastructure changes outside Terraform
+- Difference between configuration, state, and actual infrastructure

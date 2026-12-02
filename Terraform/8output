@@ -1,0 +1,169 @@
+                 TERRAFORM CONFIG
+                       │
+        ┌──────────────┼──────────────┐
+        ↓              ↓              ↓
+    Variables       Locals       Data Sources
+     INPUTS         INTERNAL       READ EXISTING
+        │              │              │
+        └──────────────┼──────────────┘
+                       ↓
+                    Resources
+                       │
+                       ↓
+                    Outputs
+                       │
+                       ↓
+                  INFORMATION OUT
+
+
+output "vnet_id" {
+  value = azurerm_virtual_network.main.id
+}
+
+output "app_subnet_id" {
+  value = azurerm_subnet.app.id
+}
+
+output "database_fqdn" {
+  value = azurerm_mysql_flexible_server.db.fqdn
+}
+
+
+
+
+
+
+============================================================
+2. OUTPUTS
+============================================================
+
+WHAT IS AN OUTPUT?
+------------------
+
+- An output exposes a value from Terraform.
+- Outputs are normally defined in outputs.tf.
+- They are useful for displaying important information.
+- They are also important for passing information between Terraform modules.
+
+
+BASIC SYNTAX
+------------
+
+output "resource_group_name" {
+  value = azurerm_resource_group.example.name
+}
+
+
+EXAMPLE
+-------
+
+output "resource_group_id" {
+  value = azurerm_resource_group.example.id
+}
+
+
+COMMON OUTPUT VALUES
+--------------------
+
+You can expose:
+
+- Resource name
+- Resource ID
+- Location
+- VNet ID
+- Subnet ID
+- Private IP
+- Public IP
+- FQDN
+- Database endpoint
+- Key Vault URI
+- Other resource attributes
+
+
+HOW OUTPUT WORKS
+----------------
+
+1. Define output.
+2. Terraform evaluates the output value.
+3. terraform apply updates Terraform state.
+4. Output value is stored in state.
+5. terraform output reads the stored value.
+
+
+COMMANDS
+--------
+
+Show all outputs:
+
+terraform output
+
+
+Show one output:
+
+terraform output resource_group_name
+
+
+IMPORTANT:
+- Defining an output does NOT create a resource.
+- Output only exposes a value.
+- The value can come from a resource, data source, variable, local, etc.
+
+
+MODULE USE CASE
+---------------
+
+Outputs become especially important when working with modules.
+
+Example:
+
+NETWORK MODULE
+
+    VNet
+      |
+    Subnet
+      |
+      +---- output "subnet_id"
+
+
+             |
+             v
+
+
+APPLICATION MODULE
+
+    Uses subnet_id
+
+
+Example:
+
+Network module:
+
+output "subnet_id" {
+  value = azurerm_subnet.app.id
+}
+
+
+Application module can consume that output.
+
+
+IMPORTANT DISTINCTION
+---------------------
+
+Inside the SAME module:
+
+Resources can directly reference each other.
+
+Example:
+
+azurerm_subnet.app.id
+
+
+Between DIFFERENT modules:
+
+Outputs are commonly used to expose values from one module to another.
+
+
+CORE IDEA
+---------
+
+OUTPUT = Expose a Terraform value.

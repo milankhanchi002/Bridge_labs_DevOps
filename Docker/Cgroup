@@ -1,0 +1,64 @@
+/proc/$PID/cgroup. --yha se cgroup kon sa h uska pta chlta h pid k juda hua hosts vm vale cgroups se
+/sys/fs/cgroup/system.slice/docker-e13d55b8c1f2....scope/memory.max  yha actual cgroup ki file hoti h jo upr pid ka cgroup mila
+/proc aur /sys = kernel ki live window (disk pe nahi hote)
+/var/lib/docker = asli disk pe Docker ka godown (warehouse)
+Docker ki har cheez yahin store hoti hai: images, containers ka data, volumes, network config, logs.
+
+
+
+
+# cgroup version
+stat -fc %T /sys/fs/cgroup
+
+# Container ka cgroup folder
+PID=$(docker inspect -f '{{.State.Pid}}' <naam>)
+
+cat /proc/$PID/cgroup
+0::/system.slice/docker-e13d55b8c1f2....scope
+
+CG=/sys/fs/cgroup$(cut -d: -f3 /proc/$PID/cgroup)
+/sys/fs/cgroup/system.slice/docker-e13d55b8c1f2....scope/memory.max  
+
+# Limits
+cat $CG/memory.max $CG/cpu.max $CG/pids.max
+
+# Live usage
+cat $CG/memory.current
+docker stats --no-stream
+
+# Limit live badlo
+docker update --memory=256m --memory-swap=256m <naam>
+
+
+
+/proc/PID/cgroup   →  "/system.slice/docker-XXXX.scope"      (pata)
+        +
+/sys/fs/cgroup     →  (cgroup ka main gate)
+        =
+/sys/fs/cgroup/system.slice/docker-XXXX.scope/memory.max     (asli limit file)
+
+
+
+shortcut--
+ID=$(docker inspect -f '{{.Id}}' limit-test)
+cat /sys/fs/cgroup/system.slice/docker-$ID.scope/memory.max
+
+
+ ls -lh /sys/fs/cgroup/
+  245  cat /sys/fs/cgroup/cgroup.controllers
+  246  ID=$(docker inspect -f '{{.Id}}' limited-nginx)
+  247  CG=/sys/fs/cgroup/system.slice/docker-$ID.scope
+  248  ls $CG
+  249  cat $CG/memory.max
+  250  cat $CG/cpu.max
+  251  cat $CG/memory.current
+
+
+  docker version                                   # client, server, containerd, runc versions
+docker info | grep -i -E "runtime|cgroup"        # runtime aur cgroup driver
+curl --unix-socket /var/run/docker.sock http://localhost/containers/json   # CLI = API client
+docker events                                    # live events (alag terminal mein)
+PID=$(docker inspect -f '{{.State.Pid}}' <naam>)
+ps -ef --forest | grep -E "containerd|nginx"     # process chain
+sudo lsns -p $PID                                # namespaces
+cat /proc/$PID/cgroup                            # cgroup ka pata

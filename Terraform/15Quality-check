@@ -1,0 +1,9 @@
+terraform fmt	Format Terraform code
+terraform validate	Check configuration validity
+terraform plan	Preview infrastructure changes
+terraform plan -out=tfplan	Save the plan to a file
+terraform show tfplan	Inspect a saved plan
+terraform apply tfplan	Apply that exact saved plan
+terraform plan -detailed-exitcode	Useful in CI/CD to detect whether changes exist
+terraform fmt -check	CI/CD check: fail if files aren't formatted
+terraform validate	Common CI/CD validation step

@@ -1,0 +1,73 @@
+web.yaml
+apiVersion: apps/v1          # K8s ke kaunse "section" ka object hai
+kind: Deployment             # object ka type: ye Deployment hai
+metadata:
+  name: web                  # is Deployment ka naam
+spec:                        # spec = desired state, yaani "mujhe ye chahiye"
+  replicas: 3                # 3 pods hamesha chalne chahiye
+  selector:
+    matchLabels:
+      app: web               # "jin pods par label app=web hai, wo mere hain"
+  template:                  # ab pod ka naksha (blueprint) shuru
+    metadata:
+      labels:
+        app: web             # pod par ye label lagao (selector se match hona zaroori)
+    spec:
+      containers:
+      - name: nginx          # container ka naam
+        image: nginx:1.25    # kaunsi image (Docker Hub se aayegi)
+        ports:
+        - containerPort: 80  # container ke andar kaunsa port khula hai
+
+
+
+web-svc.yaml
+
+apiVersion: v1               # Service core group mein aati hai, isliye sirf v1
+kind: Service
+metadata:
+  name: web-svc              # isi naam se DNS mein milega
+spec:
+  type: ClusterIP            # sirf cluster ke andar. Bina likhe bhi yahi default hai
+  selector:
+    app: web                 # "app=web label wale pods ko traffic bhejo"
+  ports:
+  - port: 80                 # Service ka apna port (log yahan bhejte hain)
+    targetPort: 80           # pod ke container ka port (yahan pahunchega)        
+
+
+
+
+Command	Kya karta hai
+mkdir ~/k8s-lab	k8s-lab naam ka folder banata hai
+cd ~/k8s-lab	us folder ke andar jaata hai
+nano web.yaml	web.yaml file ko edit karne ke liye kholta hai (nahi hai to bana deta hai)
+kubectl apply -f web.yaml	File padh ke cluster mein banao ya update karo. -f = file. Dobara chalaye to sirf badla hua hissa update hota hai
+kubectl get pods	pods ki list
+kubectl get deploy,rs,pods	Deployment, ReplicaSet aur Pods ek saath (comma se jodna)
+kubectl get svc	Services ki list (ClusterIP dikhega)
+kubectl get endpoints web-svc	Service ke peeche jo pod IPs hain, wo dikhata hai
+kubectl get pods -o wide	pods ke saath unka IP aur node bhi dikhata hai (-o wide = zyada detail)
+kubectl get pods -w	live dekhta rehta hai, naya pod aate hi dikhta hai (-w = watch). Band karne ke liye Ctrl+C
+kubectl delete pod <naam>	ek pod hata deta hai (self-healing test)
+kubectl scale deployment web --replicas=5	copies 3 se 5 kar deta hai
+kubectl set image deployment/web nginx=nginx:1.26	image ka version badal deta hai (rolling update)
+kubectl rollout status deployment/web	update kitna hua, wo dikhata hai
+kubectl rollout undo deployment/web	pichle version par wapas (rollback)
+kubectl describe pod <naam>	pod ki poori detail, neeche Events mein poori kahani
+kubectl delete -f web-svc.yaml	us file se bani cheez hata deta hai
+
+<naam> ki jagah kubectl get pods se copy kiya hua asli naam daalna, < > mat likhna.
+
+Andar se test (temporary pod)
+bash
+
+kubectl run tmp --rm -it --image=busybox --restart=Never -- sh
+kubectl run tmp: tmp naam ka ek pod chalao
+--image=busybox: busybox image se (chhota Linux toolbox)
+-it: terminal se interactive jud jao
+--rm: bahar nikalte hi pod delete kar do
+--restart=Never: ye ek baar ka pod hai, restart mat karo
+-- sh: andar jaake sh (shell) chalao
+
+

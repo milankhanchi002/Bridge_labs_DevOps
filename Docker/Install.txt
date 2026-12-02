@@ -1,0 +1,39 @@
+sudo apt-get install -y ca-certificates curl      prerequisit install krna 
+
+sudo install -m 0755 -d /etc/apt/keyrings         directory bnana
+
+sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg \       Docker ki GPG key download karna
+-o /etc/apt/keyrings/docker.asc
+
+Jab Docker apne software packages publish karta hai, toh unhe cryptographically sign karta hai.
+APT GPG public key ki help se verify kar sakta hai ki package trusted Docker repository se aaya hai 
+aur uski signature valid hai.
+
+sudo chmod a+r /etc/apt/keyrings/docker.asc     permisiisons
+
+echo \
+"deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu \
+$(. /etc/os-release && echo "${UBUNTU_CODENAME:-$VERSION_CODENAME}") stable" | \
+sudo tee /etc/apt/sources.list.d/docker.list > /dev/null.         ------Docker repository configure karna
+
+
+
+sudo apt-get update
+
+apt-cache policy docker-ce
+
+
+
+
+
+-----verification
+cat /etc/apt/sources.list.d/docker.list
+
+ls -l /etc/apt/keyrings/docker.asc
+
+dpkg --print-architecture
+
+apt-cache policy docker-ce
+
+----installation command 
+sudo apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin

@@ -1,0 +1,144 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      containers:
+      - name: nginx
+        image: nginx:1.25
+        ports:
+        - containerPort: 80
+
+
+
+
+apiVersion: apps/v1
+kind: Deployment
+
+metadata:
+  name: frontend
+  namespace: chatapp
+
+spec:
+  replicas: 2
+
+  selector:
+    matchLabels:
+      app: frontend
+
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+
+  template:
+    metadata:
+      labels:
+        app: frontend
+
+    spec:
+      containers:
+        - name: frontend
+          image: nginx:1.27
+
+          ports:
+            - containerPort: 80
+
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+
+            limits:
+              cpu: "500m"
+              memory: "256Mi"
+
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 80
+            initialDelaySeconds: 5
+            periodSeconds: 10
+
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 80
+            initialDelaySeconds: 15
+            periodSeconds: 20
+
+Field	Purpose
+replicas: 2	Two Pods maintain karna
+selector	Kaunse Pods Deployment ke hain
+matchLabels	Pod labels match karta hai
+template	Naye Pods ka blueprint
+strategy	Update kaise hoga
+maxSurge: 1	Update ke waqt ek extra Pod allowed
+maxUnavailable: 0	Update ke dauran zero unavailable Pods allowed
+requests	Minimum scheduling resource requirement
+limits	Resource consumption upper limit
+readinessProbe	Pod traffic receive karne ke liye ready hai?
+livenessProbe	Container healthy hai ya restart chahiye?
+
+
+
+kubectl apply -f web.yaml
+kubectl get deploy,rs,pods            # teeno layer dikhengi
+kubectl get pods -o wide              # kaunsa pod kis node par (scheduler ka kaam)
+
+# Self-healing
+kubectl delete pod <koi-pod>          # naya turant aayega
+
+# Scale
+kubectl scale deployment web --replicas=5
+
+# Rolling update
+kubectl set image deployment/web nginx=nginx:1.26
+kubectl rollout status deployment/web
+
+# Rollback
+kubectl rollout undo deployment/web
+kubectl rollout history deployment/web
+
+
+
+
+# Deploy
+kubectl apply -f frontend-deployment.yaml
+
+# List deployments
+kubectl get deployments
+
+# Deployment details
+kubectl describe deployment frontend
+
+# Pods
+kubectl get pods -l app=frontend
+
+# Scale
+kubectl scale deployment frontend --replicas=4
+
+# Update image
+kubectl set image deployment/frontend frontend=nginx:1.28
+
+# Rollout status
+kubectl rollout status deployment/frontend
+
+# Rollout history
+kubectl rollout history deployment/frontend
+
+# Rollback
+kubectl rollout undo deployment/frontend
+
+# Previous revision
+kubectl rollout undo deployment/frontend --to-revision=1

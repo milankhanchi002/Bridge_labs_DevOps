@@ -1,0 +1,95 @@
+Toh problem kya hai?
+- Pod delete ho sakta hai.
+- Naya Pod create hone par IP change ho sakti hai.
+- Scaling karne par Pods ki count change ho sakti hai.
+- Kisi Pod ko temporarily unavailable kiya ja sakta hai.
+
+
+Ab frontend individual Pod IP ki jagah Service ko call karega:
+http://backend:8080
+
+
+Service internally eligible backend Pods tak traffic forward karegi.
+
+Chahe:
+- Pod delete ho jaye.
+- Naya Pod create ho.
+- Pod IP change ho.
+- Replicas 3 se 5 ho jayein.
+Frontend ko Service ka address change nahi karna padega.
+
+Important: Service khud application container nahi hai. Ye Kubernetes API mein defined networking resource hai. Traffic forwarding cluster networking implementation ke through hoti hai.
+
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+  namespace: chatapp
+
+spec:
+  type: ClusterIP
+
+  selector:
+    app: backend
+
+  ports:
+    - name: http
+      protocol: TCP
+      port: 8080
+      targetPort: 8080
+
+
+      Field	Meaning
+type	Service ka exposure type
+selector	Kin Pods ko select karna hai
+port	Service kis port par available hai
+targetPort	Pod/container ke kis port par traffic bhejna hai
+protocol	TCP ya UDP
+
+
+
+4. Service ke 4 types
+
+
+
+
+
+
+
+
+
+
+1. ClusterIP
+
+Default Service type. Sirf cluster ke andar accessible.
+
+Example: Frontend → Backend, Backend → PostgreSQL.
+
+2. NodePort
+
+Har eligible Node ke IP par ek port expose karta hai, usually 30000–32767 range.
+
+Example: http://NODE-IP:30080
+
+3. LoadBalancer
+
+Supported cloud integration se external load balancer provision kar sakta hai.
+
+Example: Azure Load Balancer ke through application expose karna.
+
+4. ExternalName
+
+Kubernetes Service ko external DNS name se map karta hai using CNAME.
+
+Example: Internal service name ko external managed database hostname se map karna.
+
+
+
+
+Production troubleshooting scenario
+Maan lo:
+- Backend Pods: 3/3 Running and Ready.
+- Backend Service: Running.
+- Frontend: Backend API access nahi kar pa raha.
+- Service ke EndpointSlices mein zero ready endpoints hain.

@@ -1,0 +1,252 @@
+functions 
+1.String functions 
+upper()
+lower()
+trim()
+replace()
+join()
+format()
+
+
+
+2.Collection functions
+length()
+toset()
+tolist()
+concat()
+distinct()
+sort()
+
+
+3.map object functions
+
+keys()
+values()
+lookup()
+merge()
+
+4.numeric functions
+max()
+min()
+abs()
+ceil()
+floor()
+
+5.conditionals
+var.enable_feature ? 1 : 0
+
+
+
+6.Useful Terraform/Azure functions
+coalesce()
+try()
+can()
+contains()
+element()
+
+
+
+
+
+
+
+
+TERRAFORM FUNCTIONS — QUICK NOTES
+
+We will learn Terraform functions theoretically first and use them later in real practice projects such as the 3-tier chat app infrastructure.
+
+============================================================
+1. STRING FUNCTIONS
+============================================================
+
+upper()
+upper("dev") -> "DEV"
+Purpose: Convert text to uppercase.
+Use: Resource naming, tags, standardization.
+
+lower()
+lower("DEV") -> "dev"
+Purpose: Convert text to lowercase.
+Use: Resource naming and normalization.
+
+trim()
+trim("  hello  ") -> "hello"
+Purpose: Remove surrounding whitespace/characters.
+Use: Cleaning input strings.
+
+replace()
+replace("hello-world", "-", "_") -> "hello_world"
+Purpose: Replace part of a string.
+Use: Creating valid/standardized resource names.
+
+join()
+join("-", ["web", "01"]) -> "web-01"
+Purpose: Join list elements into one string.
+Use: Building resource names.
+
+format()
+format("rg-%s", "dev") -> "rg-dev"
+Purpose: Build formatted strings.
+Use: Dynamic resource naming.
+
+
+============================================================
+2. COLLECTION FUNCTIONS
+============================================================
+
+length()
+length(["a", "b"]) -> 2
+Purpose: Get number of elements.
+Use: Counting environments, subnets, instances, etc.
+
+toset()
+toset(["dev", "dev", "prod"]) -> {"dev", "prod"}
+Purpose: Convert a list to a set and remove duplicates.
+Use: Especially useful with for_each.
+
+tolist()
+tolist(var.myset)
+Purpose: Convert a set to a list.
+Use: When list operations are required.
+
+concat()
+concat(["a"], ["b", "c"]) -> ["a", "b", "c"]
+Purpose: Combine lists.
+Use: Combining configuration collections.
+
+distinct()
+distinct(["a", "a", "b"]) -> ["a", "b"]
+Purpose: Remove duplicate values.
+Use: Cleaning collections.
+
+sort()
+sort(["prod", "dev"]) -> ["dev", "prod"]
+Purpose: Sort values.
+Use: Predictable ordering when needed.
+
+
+============================================================
+3. MAP / OBJECT FUNCTIONS
+============================================================
+
+keys()
+keys({dev="Central India", prod="East US"})
+Purpose: Get all keys from a map/object.
+Use: Iterating through environments/configurations.
+
+values()
+values({dev="Central India", prod="East US"})
+Purpose: Get all values.
+Use: Working with map values.
+
+lookup()
+lookup(var.locations, "dev", "East US")
+Purpose: Get a value from a map using a key, with a fallback.
+Use: Environment-specific configuration.
+
+merge()
+merge(map1, map2)
+Purpose: Combine maps/objects.
+Use: Combining common and environment-specific configuration.
+
+
+============================================================
+4. NUMERIC FUNCTIONS
+============================================================
+
+max()
+max(2, 5, 3) -> 5
+Purpose: Largest number.
+
+min()
+min(2, 5, 3) -> 2
+Purpose: Smallest number.
+
+abs()
+abs(-10) -> 10
+Purpose: Absolute value.
+
+ceil()
+ceil(4.2) -> 5
+Purpose: Round a number upward.
+
+floor()
+floor(4.8) -> 4
+Purpose: Round a number downward.
+
+Numeric functions are less important for the initial Azure
+infrastructure labs.
+
+
+============================================================
+5. CONDITIONAL / SAFETY FUNCTIONS
+============================================================
+
+coalesce()
+coalesce(var.location, "Central India")
+Purpose: Return the first non-null/non-empty value.
+Use: Fallback/default configuration.
+
+try()
+try(var.server.name, "default-server")
+Purpose: Return the first expression that can be evaluated
+successfully.
+Use: Handling optional/uncertain values safely.
+
+can()
+can(var.server.name)
+-> true / false
+Purpose: Check whether an expression can be evaluated successfully.
+Use: Validation and defensive Terraform configuration.
+
+contains()
+contains(["dev", "prod"], "dev")
+-> true
+Purpose: Check whether a value exists in a collection.
+Use: Validation and conditional configuration.
+
+
+============================================================
+6. MOST IMPORTANT FUNCTIONS FOR DEVOPS / AZURE TERRAFORM
+============================================================
+
+Prioritize these:
+
+length()
+toset()
+tolist()
+concat()
+distinct()
+join()
+format()
+keys()
+values()
+lookup()
+merge()
+coalesce()
+try()
+contains()
+
+Do not try to memorize every Terraform function.
+Learn functions when they solve a real infrastructure problem.
+
+
+============================================================
+LEARNING APPROACH
+============================================================
+
+For Terraform language features:
+
+Theory -> Syntax -> Quick Example -> Move On
+
+We will use these functions later while building real
+infrastructure, especially:
+
+- Azure 3-tier architecture
+- 3-tier Django chat application
+- Environment-specific infrastructure
+- Resource naming
+- for_each / count
+- Dynamic configuration
+- Modules
+- Reusable Terraform code

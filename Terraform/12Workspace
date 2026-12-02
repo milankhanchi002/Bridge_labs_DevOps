@@ -1,0 +1,7 @@
+ ----Are Terraform workspaces the same as environments?
+Good answer:
+No. A workspace primarily provides separate Terraform state for the same configuration,
+while an environment represents a deployment context such as Dev, Staging, or Production.
+Workspaces can be used for environment separation in some cases, but for complex production 
+environments, separate configurations/directories using reusable modules often provide clearer 
+isolation and control.

@@ -1,0 +1,68 @@
+<#
+.SYNOPSIS
+    Self-Service User Onboarding Automation Runbook
+#>
+
+param(
+    [Parameter(Mandatory=$false)]
+    [string]$UserEmail = "dhruv0410.be23@chitkara.edu.in",  
+    
+    [Parameter(Mandatory=$false)]
+    [string]$UserObjectId = "505b4c55-c84d-4b14-8070-b7379feb0731", 
+    
+    [Parameter(Mandatory=$false)]
+    [string]$TargetGroupName = "Dev-Team-Group", 
+    
+    [Parameter(Mandatory=$false)]
+    [string]$ResourceGroupName = "rg-sandbox-dhruv",
+
+    [Parameter(Mandatory=$false)]
+    [string]$Location = "eastus",
+
+    [Parameter(Mandatory=$false)]
+    [string]$VmName = "vm-dhruv-dev"
+)
+
+# 1. Login using Managed Identity and Set Subscription
+Write-Output "Logging into Azure using Managed Identity for Onboarding..."
+az login --identity
+
+$TargetSubscriptionId = "6910c0dc-ba5e-4d6e-be6a-fa6f0db177a9"
+az account set --subscription $TargetSubscriptionId
+
+# 2. STEP 1: Add User to Entra ID Security Group
+Write-Output "Adding user $UserEmail to security group$TargetGroupName..."
+try {
+    az ad group member add --group $TargetGroupName --member-id$UserObjectId
+    Write-Output "Successfully added user to the group."
+} catch {
+    Write-Error "Failed to add user to group: $_"
+}
+
+# 3. STEP 2: Create Developer Sandbox Resource Group
+Write-Output "Creating Sandbox Resource Group $ResourceGroupName in location$Location..."
+try {
+    az group create --name $ResourceGroupName --location$Location
+    Write-Output "Successfully created resource group."
+} catch {
+    Write-Error "Failed to create resource group: $_"
+}
+
+# 4. STEP 3: Provision Developer Virtual Machine & Associated Resources
+Write-Output "Provisioning Developer VM ($VmName) inside$ResourceGroupName..."
+try {
+    # Creates a standard Ubuntu VM with default administrative credentials and networking
+    az vm create `
+        --resource-group $ResourceGroupName `
+        --name $VmName `
+        --image Ubuntu2204 `
+        --admin-username azureuser `
+        --generate-ssh-keys `
+        --size Standard_B1s
+
+    Write-Output "Successfully provisioned VM and networking components."
+} catch {
+    Write-Error "Failed to provision virtual machine: $_"
+}
+
+Write-Output "User Onboarding and infrastructure setup workflow completed successfully for $UserEmail!"

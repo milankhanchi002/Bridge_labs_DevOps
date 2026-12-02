@@ -1,0 +1,166 @@
+az aks get-credentials --resource-group for-kubernetes --name mycluster
+kubectl get nodes
+kubectl get pods -n kube-system
+
+
+Lab khatam hone par paise bachane ke liye:
+bash
+az aks stop --resource-group for-kubernetes --name mycluster
+
+
+kubectl get deployments --namespace kube-system
+
+
+
+Tera goal: 3-tier app
+
+Wo bhi isi se judta hai. 3 tier = Frontend (UI) + Backend (API) + Database. Kubernetes mein ye sab banega:
+
+Tier	K8s object	Kyun
+Frontend (nginx)	Deployment + Service (LoadBalancer)	Public ko dikhna chahiye
+Backend (.NET API)	Deployment + Service (ClusterIP)	Sirf frontend baat kare
+Database (Postgres)	StatefulSet + PVC + Service	Data bachna chahiye
+Config/passwords	ConfigMap + Secret	Hardcode nahi
+
+
+
+
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: frontend
+  template:
+    metadata:
+      labels:
+        app: frontend
+    spec:
+      containers:
+      - name: frontend
+        image: chatacrsahil01.azurecr.io/<frontend-image>:<tag>
+        ports:
+        - containerPort: 80
+        readinessProbe:
+          httpGet:
+            path: /
+            port: 80
+          initialDelaySeconds: 3
+          periodSeconds: 5
+        resources:
+          requests:
+            cpu: "50m"
+            memory: "64Mi"
+          limits:
+            cpu: "200m"
+            memory: "128Mi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend
+spec:
+  type: LoadBalancer                   # public IP milega
+  selector:
+    app: frontend
+  ports:
+  - port: 80
+    targetPort: 80
+
+
+
+
+
+
+
+    apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: backend-config
+data:
+  DB_HOST: "db-svc"
+  DB_PORT: "5432"
+  DB_NAME: "chatdb"
+  # compose ke baaki non-secret env vars yahan
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: backend
+  template:
+    metadata:
+      labels:
+        app: backend
+    spec:
+      containers:
+      - name: backend
+        image: chatacrsahil01.azurecr.io/<backend-image>:<tag>
+        ports:
+        - containerPort: 8080          # apna .NET port daalo (Dockerfile / compose mein dekho)
+        envFrom:
+        - configMapRef:
+            name: backend-config
+        env:
+        - name: DB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: db-secret
+              key: POSTGRES_PASSWORD
+        readinessProbe:
+          httpGet:
+            path: /                    # apna health ya koi simple endpoint
+            port: 8080
+          initialDelaySeconds: 10
+          periodSeconds: 5
+        livenessProbe:
+          httpGet:
+            path: /
+            port: 8080
+          initialDelaySeconds: 30
+          periodSeconds: 10
+        resources:
+          requests:
+            cpu: "100m"
+            memory: "128Mi"
+          limits:
+            cpu: "500m"
+            memory: "384Mi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend                        # compose wala naam, ClusterIP (internal)
+spec:
+  selector:
+    app: backend
+  ports:
+  - port: 8080
+    targetPort: 8080
+
+
+
+
+
+    # 0. Apni ACR images ke naam aur tag dekho
+az acr repository list --name chatacrsahil01 -o table
+az acr repository show-tags --name chatacrsahil01 --repository <image-naam> -o table
+
+# 1. Database (Module 3 wala, agar delete kar diya tha to dobara)
+kubectl apply -f db.yaml
+
+# 2. Backend, phir frontend
+kubectl apply -f backend.yaml
+kubectl apply -f frontend.yaml
+
+# 3. Dekho
+kubectl get pods -w
+kubectl get svc                        # frontend ka EXTERNAL-IP pending se asli IP hone tak ruk

@@ -1,0 +1,44 @@
+                    Azure
+                     │
+                     ▼
+          ┌─────────────────────┐
+          │  Azure Automation   │
+          │      Runbook        │
+          │   PowerShell 7.2    │
+          └──────────┬──────────┘
+                     │
+              Managed Identity
+                     │
+          ┌──────────┴──────────┐
+          │                     │
+          ▼                     ▼
+ ┌──────────────────┐   ┌──────────────────┐
+ │ Azure SQL Server │   │ Storage Account   │
+ │ secondary-db-    │   │ backupstorage3act │
+ │ server           │   │                  │
+ │                  │   │ db-backups       │
+ │ secondary-db     │   │      │           │
+ └────────┬─────────┘   │      ▼           │
+          │             │ .bacpac files    │
+          │ Export      └──────────────────┘
+          └──────────────────►
+
+
+
+
+
+
+Blob Storage
+    │
+    ▼
+Check backup age
+    │
+    ▼
+Older than 30 days?
+    │
+   YES ──────► Delete
+    │
+    NO
+    │
+    ▼
+Keep backup

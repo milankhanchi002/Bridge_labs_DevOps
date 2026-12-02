@@ -1,0 +1,120 @@
+8. CronJob – Scheduled Jobs
+Job ek task execute karta hai.
+
+CronJob ek schedule ke according Jobs create karta hai.
+
+Example:
+
+ChatApp database ka daily backup lena hai.
+Every day at 2 AM
+       |
+       v
+    CronJob
+       |
+       v
+      Job
+       |
+       v
+      Pod
+       |
+       v
+  Database Backup
+
+
+
+  Real-world use cases
+- Daily database backup.
+- Old records cleanup.
+- Scheduled reports.
+- Temporary data deletion.
+- Periodic health checks.
+
+
+
+
+apiVersion: batch/v1
+kind: CronJob
+
+metadata:
+  name: chatapp-backup
+  namespace: chatapp
+
+spec:
+  schedule: "0 2 * * *"
+
+  concurrencyPolicy: Forbid
+
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 2
+
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+
+      template:
+        spec:
+          restartPolicy: OnFailure
+
+          containers:
+            - name: backup
+              image: busybox:1.36
+
+              command:
+                - sh
+                - -c
+                - "echo Starting backup && date && echo Backup completed"
+
+
+
+0 2 * * *
+| | | | |
+| | | | +---- Day of week
+| | | +------ Month
+| | +-------- Day of month
+| +---------- Hour
++------------ Minute
+
+
+0 2 * * * ka matlab daily 2 AM.
+
+Kubernetes CronJob schedule controller cluster ke timezone configuration ke according evaluate karta hai;
+ production mein timezone explicitly set karna useful hai.
+
+
+
+ # CronJob create
+kubectl apply -f cronjob.yaml
+
+# List
+kubectl get cronjobs
+
+# Details
+kubectl describe cronjob chatapp-backup
+
+# Manually trigger a Job
+kubectl create job manual-backup \
+  --from=cronjob/chatapp-backup \
+  -n chatapp
+
+# Jobs list
+kubectl get jobs
+
+# Logs
+kubectl logs job/manual-backup
+
+
+
+
+Resource	Kya manage karta hai?	Kab use karna hai?
+Pod	Containers	Testing / debugging
+Deployment	ReplicaSets and stateless Pods	Frontend, Backend, APIs
+ReplicaSet	Desired Pod count	Usually Deployment ke through
+StatefulSet	Stateful Pods	PostgreSQL, MongoDB, Kafka
+DaemonSet	Node-level Pods	Monitoring, logging agents
+Job	Finite tasks	Migration, batch tasks
+CronJob	Scheduled Jobs	Daily backup, cleanup
+
+
+
+
+trobleshooting

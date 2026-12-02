@@ -1,0 +1,425 @@
+# Image multi-stage ki wajah se chhoti
+docker images | grep chat-
+
+# Backend non-root user se chal raha hai
+docker exec backend id
+
+# 3 tier ka network isolation: frontend DB tak nahi pahunch sakta
+docker exec frontend ping -c 2 -W 2 db
+
+# Data volume mein hai
+docker inspect -f '{{json .Mounts}}' db | python3 -m json.tool
+
+# Backend dono networks mein
+docker inspect -f '{{range $n,$v := .NetworkSettings.Networks}}{{$n}} -> {{$v.IPAddress}}{{"\n"}}{{end}}' backend
+
+
+
+=====================================================================
+ DOCKER NOTES PART 2 (Hinglish)
+ Module 15: Dockerfile Fundamentals
+ Module 16: Dockerfile Design Principles
+ Module 17: Multi-Stage Builds
+ PROJECT: 3-tier Chat App (nginx + .NET + Postgres) with Azure ACR
+=====================================================================
+
+
+=====================================================================
+ MODULE 15: DOCKERFILE FUNDAMENTALS
+=====================================================================
+# Dockerfile = recipe, Image = taiyar packet, Container = chalta hua instance
+# RUN / COPY / ADD   -> asli layer (size hoti hai)
+# ENV/CMD/EXPOSE/... -> metadata (0B)
+
+mkdir -p ~/myapp && cd ~/myapp
+echo "<h1>Hello from MY image v1</h1>" > index.html
+
+cat > Dockerfile <<'EOF'
+FROM nginx:alpine
+LABEL maintainer="azureuser" version="1.0"
+ARG APP_VERSION=1.0
+ENV APP_ENV=dev APP_VERSION=${APP_VERSION}
+WORKDIR /usr/share/nginx/html
+RUN apk add --no-cache curl
+COPY index.html .
+EXPOSE 80
+HEALTHCHECK --interval=10s --timeout=3s --retries=3 \
+  CMD wget -qO- http://localhost/ || exit 1
+CMD ["nginx", "-g", "daemon off;"]
+EOF
+
+docker build -t myapp:v1 .                 # . = build context
+docker history myapp:v1                    # layers + size
+docker image inspect myapp:v1 -f '{{len .RootFS.Layers}}'
+docker run -d --name myapp1 -p 8096:80 myapp:v1
+curl -s localhost:8096
+docker exec myapp1 env | grep APP_
+docker exec myapp1 pwd
+docker ps --format "table {{.Names}}\t{{.Status}}"    # (healthy)
+
+# Cache: dobara build -> CACHED. Jahan change, uske NEECHE sab dobara
+docker build -t myapp:v1 .
+
+# Build context + .dockerignore
+dd if=/dev/zero of=bigfile bs=1M count=200
+docker build -t myapp:ctx .                # transferring context ~200MB
+echo "bigfile" > .dockerignore
+docker build -t myapp:ctx .                # ab chhota
+rm bigfile
+
+# ARG vs ENV
+docker build --build-arg APP_VERSION=2.5 -t myapp:v25 .
+docker run --rm myapp:v25 env | grep APP_VERSION
+# ARG = sirf build time, ENV = build + run
+
+# CMD vs ENTRYPOINT
+mkdir -p ~/ep && cd ~/ep
+cat > Dockerfile.cmd <<'EOF'
+FROM alpine
+CMD ["echo", "hello"]
+EOF
+cat > Dockerfile.ep <<'EOF'
+FROM alpine
+ENTRYPOINT ["echo"]
+CMD ["hello"]
+EOF
+docker build -f Dockerfile.cmd -t t-cmd .
+docker build -f Dockerfile.ep  -t t-ep  .
+docker run --rm t-cmd              # hello
+docker run --rm t-cmd echo bye     # bye (CMD replace)
+docker run --rm t-ep               # hello
+docker run --rm t-ep bye           # bye (sirf argument badla)
+
+# COPY vs ADD
+echo "inside tar" > note.txt
+tar czf data.tar.gz note.txt
+cat > Dockerfile.add <<'EOF'
+FROM alpine
+COPY data.tar.gz /copy/
+ADD  data.tar.gz /add/
+EOF
+docker build -f Dockerfile.add -t t-add .
+docker run --rm t-add ls /copy /add        # ADD ne tar extract kiya
+
+# USER (non-root)
+cat > Dockerfile.user <<'EOF'
+FROM alpine
+RUN adduser -D appuser
+USER appuser
+CMD ["whoami"]
+EOF
+docker build -f Dockerfile.user -t t-user .
+docker run --rm t-user
+
+# Cleanup
+docker rm -f myapp1
+docker rmi myapp:v1 myapp:v25 myapp:ctx t-cmd t-ep t-add t-user
+cd ~ && rm -rf ~/myapp ~/ep
+
+# Common galtiyan:
+#  - COPY ke liye file build context ke andar honi chahiye
+#  - EXPOSE port khulta nahi, -p zaroori hai
+#  - Secret ENV/ARG mein mat daalo (docker history mein dikhta hai)
+
+
+=====================================================================
+ MODULE 16: DESIGN PRINCIPLES
+=====================================================================
+# Base image: alpine (~8MB, musl) < debian-slim < ubuntu ; distroless = no shell, most secure
+# Hamesha version pin karo (alpine:3.20), latest nahi
+
+docker pull alpine
+docker pull debian:stable-slim
+docker pull ubuntu:24.04
+docker images | grep -E "alpine|debian|ubuntu"
+
+# Distroless: shell nahi hota
+mkdir -p ~/design && cd ~/design
+echo 'print("Hello from distroless python")' > app.py
+cat > Dockerfile.distroless <<'EOF'
+FROM gcr.io/distroless/python3-debian12
+COPY app.py /app/app.py
+CMD ["/app/app.py"]
+EOF
+docker build -f Dockerfile.distroless -t t-distroless .
+docker run --rm t-distroless
+docker run --rm --entrypoint sh t-distroless      # error: shell nahi hai
+
+# Layer optimization: delete alag RUN mein karne se image chhoti nahi hoti
+cat > Dockerfile.fat <<'EOF'
+FROM alpine
+RUN dd if=/dev/urandom of=/big bs=1M count=50
+RUN rm /big
+EOF
+cat > Dockerfile.slim <<'EOF'
+FROM alpine
+RUN dd if=/dev/urandom of=/big bs=1M count=50 && rm /big
+EOF
+docker build -f Dockerfile.fat  -t t-fat  .
+docker build -f Dockerfile.slim -t t-slim .
+docker history t-fat
+docker history t-slim
+docker images | grep -E "t-fat|t-slim"
+
+# Achha pattern
+#  RUN apt-get update && apt-get install -y --no-install-recommends curl \
+#   && rm -rf /var/lib/apt/lists/*
+#  RUN apk add --no-cache curl
+
+# Cache order: kam badalne wala upar, code last
+mkdir -p ~/cache-lab/src && cd ~/cache-lab
+echo "flask==3.0" > deps.txt
+echo "version 1" > src/app.txt
+cat > Dockerfile.bad <<'EOF'
+FROM alpine
+WORKDIR /app
+COPY . .
+RUN sleep 5 && echo "deps installed" > /deps-done
+CMD ["cat", "/deps-done"]
+EOF
+cat > Dockerfile.good <<'EOF'
+FROM alpine
+WORKDIR /app
+COPY deps.txt .
+RUN sleep 5 && echo "deps installed" > /deps-done
+COPY src/ ./src/
+CMD ["cat", "/deps-done"]
+EOF
+time docker build -f Dockerfile.bad  -t t-bad  .
+time docker build -f Dockerfile.good -t t-good .
+echo "version 2" > src/app.txt                      # sirf code badla
+time docker build -f Dockerfile.bad  -t t-bad  .   # dobara slow
+time docker build -f Dockerfile.good -t t-good .   # CACHED, fast
+
+# Security
+cat > ~/design/Dockerfile.nonroot <<'EOF'
+FROM alpine:3.20
+RUN addgroup -S app && adduser -S app -G app
+WORKDIR /app
+USER app
+CMD ["id"]
+EOF
+cd ~/design && docker build -f Dockerfile.nonroot -t t-nonroot .
+docker run --rm t-nonroot
+docker run --rm alpine:3.20 id                      # root
+
+# Runtime hardening
+docker run --rm --read-only --cap-drop ALL --security-opt no-new-privileges alpine:3.20 sh -c 'touch /test.txt'
+docker run --rm --read-only --tmpfs /tmp alpine:3.20 sh -c 'echo ok > /tmp/a.txt && cat /tmp/a.txt'
+
+# Secret leak dikhana
+cat > Dockerfile.leak <<'EOF'
+FROM alpine:3.20
+ARG DB_PASS=supersecret
+ENV API_KEY=abc123
+RUN echo "hello"
+EOF
+docker build -f Dockerfile.leak -t t-leak .
+docker history --no-trunc t-leak | grep -E "DB_PASS|API_KEY"
+# Secret runtime pe do: docker run -e KEY=value / --env-file .env
+
+# Cleanup
+docker rmi t-distroless t-fat t-slim t-bad t-good t-nonroot t-leak 2>/dev/null
+cd ~ && rm -rf ~/design ~/cache-lab
+
+# CHECKLIST
+#  [ ] chhota pinned base   [ ] RUN && se jude    [ ] deps pehle, code last
+#  [ ] .dockerignore        [ ] USER non-root     [ ] secret image mein nahi
+#  [ ] exec form CMD        [ ] COPY (ADD nahi)
+
+
+=====================================================================
+ MODULE 17: MULTI-STAGE BUILDS (concept)
+=====================================================================
+# Stage 1 (build) : bada SDK image, compile
+# Stage 2 (runtime): chhota image, sirf compiled output
+# COPY --from=build  -> build stage se sirf output uthao
+# Fayda: chhoti image, kam attack surface, tez push/pull
+
+
+=====================================================================
+ PROJECT: 3-TIER CHAT APP (nginx + .NET 10 + Postgres) + AZURE ACR
+=====================================================================
+# Architecture:
+#   Browser -> frontend (nginx :80, host 8100) -> /api/ -> backend (.NET :8080) -> db (Postgres)
+#   frontend-net: frontend + backend     backend-net: backend + db
+#   frontend DB tak seedha nahi pahunch sakta
+
+# ---- STEP 1: source code ----
+git --version
+mkdir -p ~/chatapp && cd ~/chatapp
+git clone <repo-URL> src
+
+# ---- STEP 2: project samjho ----
+cat ChatApp.Api/ChatApp.Api.csproj        # TargetFramework net10.0
+cat ChatApp.Api/appsettings.json          # ConnectionStrings:ChatApp
+grep -n "fetch(" index.html               # relative /api/messages
+# Mila: .NET 10, ChatApp.Api.dll, connection key "ChatApp"
+# messages table repo mein nahi tha -> khud banani padi
+
+# ---- STEP 3: ACR (az login security defaults se block hua) ----
+# az login error: AADSTS530035 (Security Defaults). Isliye az CLI ke bina:
+#  Portal -> Container registries -> Create
+#    Resource group = VM wala, SKU = Basic, naam = lowercase unique (chatacrsahil01)
+#  ACR -> Settings -> Access keys -> Admin user = Enabled
+docker login chatacrsahil01.azurecr.io -u chatacrsahil01     # password portal se (paste mat karna kisi ko)
+docker pull alpine
+docker tag alpine chatacrsahil01.azurecr.io/test-alpine:v1
+docker push chatacrsahil01.azurecr.io/test-alpine:v1
+# Image naam format: <loginServer>/<repo>:<tag>
+
+# ---- STEP 4: backend Dockerfile (multi-stage) ----
+cd ~/chatapp/src/ChatApp.Api
+cat > .dockerignore <<'EOF'
+bin/
+obj/
+.git/
+.vs/
+*.http
+EOF
+cat > Dockerfile <<'EOF'
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+WORKDIR /src
+COPY ChatApp.Api.csproj ./
+RUN dotnet restore
+COPY . .
+RUN dotnet publish -c Release -o /app/publish --no-restore
+
+FROM mcr.microsoft.com/dotnet/aspnet:10.0
+WORKDIR /app
+COPY --from=build /app/publish .
+ENV ASPNETCORE_URLS=http://+:8080
+EXPOSE 8080
+USER $APP_UID
+ENTRYPOINT ["dotnet", "ChatApp.Api.dll"]
+EOF
+cd ~/chatapp/src
+docker build -t chatacrsahil01.azurecr.io/chat-backend:v1 ./ChatApp.Api
+docker images | grep chat-
+# Local test (DB ke bina)
+docker run -d --name be-test -p 8101:8080 chatacrsahil01.azurecr.io/chat-backend:v1
+curl -s localhost:8101/
+curl -s localhost:8101/health/database     # 500 "not configured" = sahi
+docker exec be-test id                      # uid=1654(app), root nahi
+docker rm -f be-test
+
+# ---- STEP 5: frontend (nginx) ----
+mkdir -p ~/chatapp/frontend && cd ~/chatapp/frontend
+cp ~/chatapp/src/index.html .
+cat > nginx.conf <<'EOF'
+server {
+    listen 80;
+    root /usr/share/nginx/html;
+    index index.html;
+    resolver 127.0.0.11 valid=10s;
+
+    location / {
+        try_files $uri /index.html;
+    }
+
+    location /api/ {
+        set $backend http://backend:8080;
+        proxy_pass $backend;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+    }
+}
+EOF
+cat > Dockerfile <<'EOF'
+FROM nginx:alpine
+COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY index.html /usr/share/nginx/html/index.html
+EXPOSE 80
+EOF
+docker build -t chatacrsahil01.azurecr.io/chat-frontend:v1 .
+# resolver + set $backend: backend na ho tab bhi nginx crash nahi karta (sirf 502 deta hai)
+
+# ---- STEP 6: push ----
+docker push chatacrsahil01.azurecr.io/chat-backend:v1
+docker push chatacrsahil01.azurecr.io/chat-frontend:v1
+# Same layers "Mounted from ..." = sharing, dobara upload nahi
+
+# ---- STEP 7: networks + volume + Postgres ----
+docker network create frontend-net
+docker network create backend-net
+docker volume create chat-pgdata
+read -s -p "Postgres password: " DB_PASS; echo      # simple letters/numbers, kisi ko paste mat karo
+docker run -d --name db --network backend-net \
+  -e POSTGRES_USER=chatuser \
+  -e POSTGRES_PASSWORD="$DB_PASS" \
+  -e POSTGRES_DB=chatdb \
+  -v chat-pgdata:/var/lib/postgresql/data \
+  postgres:16
+sleep 10
+docker exec db pg_isready -U chatuser -d chatdb
+docker exec db psql -U chatuser -d chatdb -c "
+CREATE TABLE IF NOT EXISTS messages (
+  id           BIGSERIAL PRIMARY KEY,
+  user_name    TEXT NOT NULL,
+  message_text TEXT NOT NULL
+);"
+docker exec db psql -U chatuser -d chatdb -c '\d messages'
+
+# ---- STEP 8: backend (ACR se pull) ----
+docker run -d --name backend --network backend-net \
+  -e "ConnectionStrings__ChatApp=Host=db;Port=5432;Database=chatdb;Username=chatuser;Password=$DB_PASS" \
+  chatacrsahil01.azurecr.io/chat-backend:v1
+docker network connect frontend-net backend
+docker logs backend --tail 5
+# __ (double underscore) = .NET config mein ":"   Host=db (localhost nahi)
+
+# API tests (backend ka port publish nahi, temporary container se)
+docker run --rm --network backend-net alpine wget -qO- http://backend:8080/health/database
+docker run --rm --network backend-net alpine wget -qO- \
+  --header='Content-Type: application/json' \
+  --post-data='{"user":"sahil","text":"hello from docker"}' \
+  http://backend:8080/api/messages
+docker run --rm --network backend-net alpine wget -qO- http://backend:8080/api/messages
+docker exec db psql -U chatuser -d chatdb -c "SELECT * FROM messages;"
+
+# ---- STEP 9: frontend ----
+docker run -d --name frontend --network frontend-net -p 8100:80 \
+  chatacrsahil01.azurecr.io/chat-frontend:v1
+curl -s localhost:8100 | head -3
+curl -s localhost:8100/api/messages
+# Azure NSG: VM -> Networking -> Add inbound rule: port 8100, Source = My IP
+# Browser: http://<VM-public-IP>:8100
+
+# ---- Demo ke liye ----
+docker update --restart unless-stopped db backend frontend
+docker exec backend id
+docker exec frontend ping -c 2 -W 2 db       # FAIL = isolation
+docker inspect -f '{{json .Mounts}}' db | python3 -m json.tool
+
+# ---- Persistence test (optional) ----
+docker rm -f db
+docker run -d --name db --network backend-net \
+  -e POSTGRES_USER=chatuser -e POSTGRES_PASSWORD="$DB_PASS" -e POSTGRES_DB=chatdb \
+  -v chat-pgdata:/var/lib/postgresql/data postgres:16
+docker exec db psql -U chatuser -d chatdb -c "SELECT * FROM messages;"   # data wapas
+
+# ---- CLEANUP (jab demo khatam ho) ----
+docker rm -f frontend backend db
+docker network rm frontend-net backend-net
+docker volume rm chat-pgdata                  # chat data delete hoga
+docker rmi chatacrsahil01.azurecr.io/chat-backend:v1 \
+           chatacrsahil01.azurecr.io/chat-frontend:v1 \
+           chatacrsahil01.azurecr.io/test-alpine:v1 postgres:16
+docker logout chatacrsahil01.azurecr.io
+# Azure Portal: ACR delete karo (charge se bachne ke liye)
+# Azure Portal: NSG rule allow-chatapp-8100 hatao
+# Purane containers (xray-box, data-lab, limited-nginx, p1) mat hatana
+
+
+=====================================================================
+ COMMON PROBLEMS (is project se seekha)
+=====================================================================
+ az login: AADSTS530035        -> Security Defaults; Portal + docker login use karo
+ .NetworkSettings.IPAddress    -> naye Docker mein nahi, {{range .NetworkSettings.Networks}} use karo
+ port already allocated/in use -> alag port (8080 Jenkins ka hai); docker ps --filter "publish=<port>"
+ Backend 503                   -> table nahi bani ya DB down
+ Backend 500 "not configured"  -> env variable ConnectionStrings__ChatApp nahi di
+ nginx 502                     -> backend chalu nahi / naam galat
+ Browser se page nahi khulta   -> NSG mein port allow nahi / Source IP alag
+ $DB_PASS khaali               -> naya terminal; dobara set karo (wahi password)
+ Docker run fail ke baad naam conflict -> docker rm -f <naam>

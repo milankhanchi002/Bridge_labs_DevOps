@@ -1,0 +1,198 @@
+Phase 1 — Monitoring Fundamentals
+Completed
+
+Kya seekha: Monitoring vs. observability, metrics vs. logs vs. traces, Azure Monitor ka role aur basic architecture.
+Outcome: Samajhna ki monitoring kyun chahiye aur telemetry kaun-si hoti hai.
+
+
+
+
+Phase 2 — Azure Monitor Metrics
+In progress
+
+Topics:
+- Platform metrics, metric namespaces aur supported metrics
+- Aggregation, time range, time grain aur dimensions
+- Azure Portal Metrics Explorer aur CLI queries
+- Static vs. dynamic metric alerts
+- Alert evaluation frequency, lookback window, action groups aur notifications
+Lab: VM CPU monitoring aur metric alert configure karna.
+Outcome: Metrics read karna, spikes interpret karna aur automated alerts banana.
+Microsoft Learn — Metrics
+
+
+
+
+Phase 3 — Logs, Log Analytics & KQL
+Topics:
+- Log Analytics workspace aur tables
+- Resource logs vs. activity logs vs. guest/application logs
+- Diagnostic settings aur Azure Monitor Agent ka role
+- Data Collection Rules (DCRs)
+- KQL: where, project, summarize, count, join, time filters
+- Errors, failed logins aur resource changes ki investigation
+Lab: Logs collect karke KQL queries se failures aur suspicious events find karna.
+Outcome: Sirf graph dekhne ke bajaye evidence ke basis par troubleshoot karna.
+Microsoft Learn — Log Analytics
+
+
+
+
+Phase 4 — Advanced Alerting & Automated Response
+Topics:
+- Metric alerts vs. log search alerts
+- Alert severity, dimensions, evaluation aur state
+- Action groups: email, webhook aur supported integrations
+- Alert processing rules, maintenance windows aur noise reduction
+- Alerts se Automation Runbooks ya supported remediation workflows trigger karna
+Lab: High CPU ya repeated application errors par notification aur controlled response.
+Outcome: Reliable alerting aur actionable incident notifications design karna.
+Microsoft Learn — Alerts overview
+
+
+
+
+Phase 5 — Application Insights & Distributed Tracing
+Topics:
+- Requests, dependencies, exceptions aur response times
+- Application instrumentation aur OpenTelemetry fundamentals
+- Correlation IDs aur end-to-end distributed traces
+- Slow APIs aur database dependencies ki investigation
+- Application failures ke liye suitable alerts
+Lab: Ek slow API request ko trace karke bottleneck identify karna.
+Outcome: Infrastructure healthy hone ke baad bhi application slow kyun hai, ye identify karna.
+Microsoft Learn — Application Insights
+
+
+
+
+Phase 6 — Dashboards, Infrastructure & Cost
+Topics:
+- Azure dashboards aur Workbooks
+- VM, VMSS, networking aur database monitoring
+- Availability checks aur service health
+- Resource diagnostic settings aur monitoring coverage
+- RBAC, retention, ingestion costs aur data filtering
+Lab: Application health, CPU, errors aur database indicators ko ek monitoring view mein lana.
+Outcome: Ek centralized operational view banana aur monitoring ko cost-effective rakhna.
+
+
+
+
+Phase 7 — Production-Style Monitoring Project
+Project: Tumhari three-tier Django chat application.
+- Web, application aur database tier ki monitoring
+- Relevant metrics aur logs collect karna
+- CPU aur application failures par alerts
+- Slow requests aur database errors investigate karna
+- Dashboard, incident investigation aur recovery documentation
+- Terraform se bane infrastructure ke saath monitoring configuration ka relationship samajhna
+Outcome: End-to-end monitoring demonstrate karne layak practical project aur troubleshooting experience.
+
+
+
+Hum kis depth tak padhenge?
+Har important topic par ye five questions answer karenge:
+1. What: Ye service ya concept kya hai?
+2. Why: Production mein iski zaroorat kyun hai?
+3. How: Azure ke andar data ya configuration kaise work karti hai?
+4. When: Real-world mein ise kab use karna chahiye, aur kab nahi?
+5. Troubleshooting: Agar kaam nahi kare toh issue kaise identify karenge?
+
+
+
+
+
+
+
+
+
+
+
+Complete practical roadmap
+Hum is project ko assignments mein divide karenge. Har assignment mein objective, implementation, failure scenario, expected telemetry aur troubleshooting task hoga. Ek assignment verify hone ke baad hi next par jayenge.
+
+Assignment 0 — Architecture & baseline
+Start here
+
+Goal: application ko deploy karne se pehle networking aur monitoring architecture plan karna.
+- 3 Linux VMs ya equivalent VM resources, private IPs aur subnets plan karna.
+- Frontend ko public entry point banana; backend aur database ko private rakhna.
+- NSGs mein sirf required ports allow karna.
+- Har VM ke role, logs aur expected metrics ki inventory banana.
+  Deliverable: architecture diagram, IP/port matrix aur resource plan.
+
+
+
+
+Assignment 1 — Deploy the application
+Goal: ek functioning, intentionally observable application.
+- Nginx frontend, Flask REST API aur MySQL database deploy karna.
+- Login/product listing/checkout jaisa simple workflow.
+- Request ID, structured JSON logs, exception stack traces aur request timing.
+- Backend se database calls aur dependency duration record karna.
+  Deliverable: successful request ka complete frontend → API → DB flow.
+
+
+
+
+Assignment 2 — AMA + DCR + VM guest monitoring
+Goal: Azure Monitor Agent aur Data Collection Rules ko practically samajhna.
+- AMA install/verify karna aur DCR create karna.
+- Syslog aur supported performance counters collect karna.
+- DCR association, data flow aur Log Analytics tables verify karna.
+- CPU, memory pressure, disk capacity aur service failures investigate karna.
+  Deliverable: har VM ki guest-level telemetry workspace mein visible ho.
+
+
+
+
+Assignment 3 — Application telemetry and distributed traces
+Goal: request ko multiple tiers mein follow karna.
+- Application Insights/OpenTelemetry instrument karna.
+- Request IDs, trace IDs, spans aur dependency calls investigate karna.
+- Slow API vs slow SQL query distinguish karna.
+- Correlated exceptions aur failed requests ka end-to-end analysis.
+  Deliverable: ek failed checkout ko frontend request se database failure tak trace karna.
+
+
+
+
+Assignment 4 — Fault injection & incident investigation
+Goal: real incidents ka root cause identify karna.
+- Database unavailable / wrong credentials.
+- Backend exception / HTTP 500.
+- Slow SQL / artificially slow API.
+- CPU spike / memory pressure / disk pressure.
+- Nginx upstream timeout / incorrect port / DNS or network block.
+  Deliverable: har scenario ka symptom, evidence, root cause aur fix.
+
+
+
+
+Assignment 5 — Alerts, workbooks and Logic Apps
+Goal: incident ko automatically detect aur route karna.
+- VM CPU/disk alerts, application 5xx, latency aur dependency failures.
+- KQL-based alerts with sensible evaluation windows.
+- Workbook mein service health, failures, latency aur VM metrics.
+- Action Group → Logic App → incident payload processing.
+  Deliverable: fault inject karte hi alert aur useful incident context mile.
+
+
+
+
+Assignment 6 — Self-healing and recovery
+Goal: safe automation, na ki har error par blind restart.
+- Health checks aur service recovery.
+- Backend process crash aur service restart behavior.
+- Failure ke baad recovery verify karna.
+- Restart loops, dependency outage aur false-positive recovery se bachna.
+  Deliverable: detection → action → recovery → verification ka working flow.
+
+
+
+
+Assignment 7 — Production incident simulation
+Goal: independent DevOps troubleshooting.
+Tumhe symptoms diye jayenge, lekin root cause nahi. Tumhe metrics, logs, traces aur alerts use karke cause identify karna, mitigation choose karna aur RCA likhna hoga.
+Deliverable: incident timeline, impact, root cause, resolution aur preventive actions.

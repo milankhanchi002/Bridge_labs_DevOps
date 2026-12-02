@@ -1,0 +1,152 @@
+Phase 1 — Fundamentals
+- What is Terraform?
+- IaC
+- Declarative vs imperative
+- Terraform architecture
+- Terraform Core
+- Providers
+- Resources
+- Data sources
+- Configuration
+- State
+- Dependency graph
+- Plan
+- Apply
+- Destroy
+Phase 2 — Terraform + Cloud
+- AzureRM provider
+- AWS provider
+- GCP provider
+- Provider vs cloud
+- Provider plugins
+- Authentication
+- Azure subscription
+- Service principal / managed identity
+- Multiple providers
+- Provider aliases
+Phase 3 — Terraform Language
+- HCL
+- .tf
+- Blocks
+- Arguments
+- Expressions
+- Attributes
+- References
+- Resource syntax
+- Comments
+- File organization
+Phase 4 — Values
+- Strings
+- Numbers
+- Booleans
+- Lists
+- Sets
+- Maps
+- Objects
+- Tuples
+- Expressions
+- Functions
+Phase 5 — Reusability
+- Variables
+- terraform.tfvars
+- .tfvars
+- Environment variables
+- Outputs
+- Locals
+- Data sources
+Input variables are essentially parameters for Terraform modules, allowing configuration values to change without modifying the module's source code. HashiCorp Developer
+Phase 6 — Infrastructure Logic
+- Dependencies
+- Implicit dependencies
+- depends_on
+- Dependency graph
+- count
+- for_each
+- Dynamic blocks
+- Lifecycle rules
+Phase 7 — State
+- terraform.tfstate
+- State purpose
+- State locking
+- Refresh
+- Drift
+- Import
+- Backend
+- Remote state
+- Azure Storage backend
+Phase 8 — Modules
+root module
+     |
+     ├── network module
+     ├── compute module
+     ├── database module
+     └── security module
+
+Phase 9 — Production Terraform
+- Repository structure
+- Environment structure
+- Dev/Staging/Prod
+- Remote state
+- CI/CD
+- Azure DevOps/GitHub Actions
+- Plan in pipeline
+- Approval
+- Apply
+- Secrets
+- State security
+- Terraform Cloud/HCP Terraform
+Phase 10 — Real project
+Finally:
+                    Azure
+                     |
+              Terraform
+                     |
+        ┌────────────┼────────────┐
+        ↓            ↓            ↓
+     Network       Compute      Database
+        |            |            |
+      VNet          VMSS       MySQL
+      Subnets       NSG
+      NSG           LB
+      Firewall
+        |
+   Private DNS
+   Key Vault
+   Managed Identity
+
+And we'll relate it directly to the 3-tier architecture you've already built manually with Azure.
+So where we start
+
+
+
+
+
+             .tf Configuration
+                    ↓
+             Terraform Core
+                    │
+          ┌─────────┴─────────┐
+          ↓                   ↓
+   Configuration           State
+          │                   │
+          └─────────┬─────────┘
+                    ↓
+             Dependency Graph
+                    ↓
+                  PLAN
+                    ↓
+                 APPLY
+                    ↓
+                Provider
+                    ↓
+             AzureRM Provider
+                    ↓
+               Azure API
+                    ↓
+        Azure Resource Manager
+                    ↓
+       Azure Resource Provider
+                    ↓
+            Actual Resource
+                    ↓
+             State Updated

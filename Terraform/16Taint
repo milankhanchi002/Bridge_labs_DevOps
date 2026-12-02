@@ -1,0 +1,198 @@
+Mechanism	Purpose
+Normal replacement	Terraform determines replacement is necessary
+create_before_destroy	Controls replacement order
+replace_triggered_by	Automatically triggers replacement based on another resource
+terraform taint	Old way to manually mark a resource for replacement
+-replace	Modern way to explicitly request replacement for a specific operation
+
+
+Tainting and -replace can produce the same final result, but taint modifies the Terraform
+ state by marking a resource as tainted, whereas -replace is a plan/apply-time instruction. 
+ -replace is preferred because it is explicit, plan-driven, and doesn't require a separate state mutation.
+
+
+
+
+ ============================================================
+TERRAFORM — REPLACEMENT & TAINTING
+============================================================
+
+1. REPLACEMENT
+------------------------------------------------------------
+Replacement = destroy existing resource + create a new one.
+
+Plan symbol:
+-/+ = destroy and then create replacement
+
+Replacement happens when:
+- Resource/property cannot be updated in-place
+- replace_triggered_by forces replacement
+- User explicitly requests replacement with -replace
+
+
+2. create_before_destroy
+------------------------------------------------------------
+Controls the ORDER of replacement.
+
+Default:
+Destroy old → Create new
+
+With:
+lifecycle {
+  create_before_destroy = true
+}
+
+Order:
+Create new → Destroy old
+
+Purpose:
+Reduce downtime during replacement.
+
+
+3. replace_triggered_by
+------------------------------------------------------------
+Automatically triggers replacement of a resource when
+another referenced resource changes.
+
+Example:
+lifecycle {
+  replace_triggered_by = [
+    azurerm_resource_group.app
+  ]
+}
+
+Meaning:
+If app resource changes → dependent resource is replaced.
+
+Difference:
+depends_on          = ordering/dependency
+replace_triggered_by = replacement trigger
+
+
+4. TAINT (OLD METHOD)
+------------------------------------------------------------
+Taint manually marks a resource in Terraform state as
+needing replacement.
+
+Command:
+terraform taint <resource_address>
+
+Example:
+terraform taint azurerm_resource_group.demo
+
+Flow:
+terraform taint
+      ↓
+Resource marked TAINTED in state
+      ↓
+terraform plan
+      ↓
+-/+ replacement
+
+Important:
+- Does NOT immediately destroy the resource.
+- Modifies Terraform state.
+- terraform taint is deprecated/legacy.
+
+
+5. -replace (MODERN METHOD)
+------------------------------------------------------------
+Modern way to explicitly request replacement.
+
+Plan:
+terraform plan -replace="<resource_address>"
+
+Example:
+terraform plan -replace="azurerm_resource_group.demo"
+
+Apply:
+terraform apply -replace="<resource_address>"
+
+Example:
+terraform apply -replace="azurerm_resource_group.demo"
+
+Meaning:
+"Replace this resource during this plan/apply operation."
+
+Even if:
+Configuration = unchanged
+State = healthy
+Plan normally = No changes
+
+-replace can force:
+-/+ replacement
+
+
+6. TAINT vs -replace
+------------------------------------------------------------
+
+terraform taint:
+    Resource
+       ↓
+    State modified
+       ↓
+    Marked tainted
+       ↓
+    Plan
+       ↓
+    Replacement
+
+-replace:
+    Configuration + State
+       +
+    -replace instruction
+       ↓
+    Plan
+       ↓
+    Replacement
+
+Key difference:
+taint       = changes state first
+-replace    = plan/apply-time replacement instruction
+
+Modern recommendation:
+Use -replace instead of taint.
+
+
+7. QUICK COMMAND SUMMARY
+------------------------------------------------------------
+
+# Mark resource tainted (legacy)
+terraform taint <resource>
+
+# Remove taint (legacy)
+terraform untaint <resource>
+
+# Plan replacement
+terraform plan -replace="<resource>"
+
+# Apply replacement
+terraform apply -replace="<resource>"
+
+# Normal plan
+terraform plan
+
+
+8. INTERVIEW SUMMARY
+------------------------------------------------------------
+Replacement:
+Destroy old resource + create new resource.
+
+create_before_destroy:
+Controls replacement order.
+
+replace_triggered_by:
+Causes replacement when another resource changes.
+
+taint:
+Old method that marks resource as tainted in state.
+
+-replace:
+Modern way to explicitly request replacement without
+first modifying state.
+============================================================
+
+
+
+
+https://app.terraform.io/confirmation?confirmation_token=Fb77awaTSRSJGoyU6ogn

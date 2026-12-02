@@ -1,0 +1,364 @@
+# Project Resume Prompt — Production-Style Jenkins CI/CD on Azure
+
+I am learning DevOps and want to build a production-style CI/CD learning project using Jenkins, C#/.NET, GitHub, Azure Linux VMs, and Azure Blob Storage.
+
+## My project constraints
+- Do not use Docker, Kubernetes, or Azure Container Registry (ACR) yet. I have not learned Docker.
+- Use a dedicated Jenkins controller VM and a separate build agent VM.
+- Use a traditional VM-based deployment model.
+- Use Azure Blob Storage for versioned ZIP deployment artifacts.
+- Use my existing GitHub .NET API/CI project as a starting point. Do not repeat basic CI exercises unnecessarily.
+- Learn concepts first, then architecture, implementation, verification, troubleshooting, revision notes, and cleanup.
+- Prefer step-by-step Azure Portal instructions, with CLI commands where useful.
+- Explain technical concepts in Hinglish when I ask for it.
+- I prefer detailed explanations of why something is needed, how it works internally, and how it is used in real engineering teams.
+- Azure cost safety is a top priority. I previously encountered a large Data Transfer Out/Bandwidth charge in an Azure environment, so warn me about VM, disk, public IP, storage, operation and outbound-transfer costs. Check quotas, region/SKU availability and pricing before creating resources. Never assume a student subscription makes every resource free.
+- Do not create or delete resources without guiding me through the step and explaining its consequences.
+- Avoid exposing Jenkins port 8080 publicly; prefer an SSH tunnel for administrative access and restricted network rules.
+- Do not assume that resources from my old Azure account still exist. I am working with a new Azure for Students subscription.
+
+## Intended architecture
+Developer → GitHub → Jenkins controller → dedicated build agent → .NET build/test/publish → versioned ZIP in private Azure Blob Storage → application VM deployment → service restart and health check → rollback if needed.
+
+The controller should orchestrate jobs while the agent executes builds. The application VM should run the published ASP.NET Core application as a Linux service, using systemd and external runtime configuration.
+
+## Roadmap
+0. Architecture, prerequisites, Azure cost controls and network plan.
+1. Prepare/review the existing .NET application and GitHub repository.
+2. Build the Azure network foundation and Jenkins controller VM.
+3. Configure Jenkins securely and load the pipeline from SCM.
+4. Create and connect the dedicated build agent.
+5. Build a release-quality CI pipeline with tests, publish, ZIP packaging, version and checksum.
+6. Create private Blob Storage for versioned artifacts and verify uploads/downloads.
+7. Prepare the application VM, runtime, systemd service and health endpoint.
+8. Automate deployment through Jenkins.
+9. Implement release verification, failure handling and rollback.
+10. Add staging/production-style stages, approvals and artifact promotion.
+11. Add logs, health monitoring, Azure metrics/diagnostics and troubleshooting exercises.
+12. Review security, document the architecture, prepare interview explanations, and clean up resources.
+
+## Teaching workflow
+Work on only one step at a time. Explain the concept and expected cost first, then provide exact steps and verification commands. Wait for me to reply “done” before moving to the next step. Keep track of completed phases and the next action. Do not assume a step is complete unless I confirm it.
+
+## Progress tracker
+Last completed phase: Not yet started in this project plan.
+Current phase: Phase 0 — Architecture, prerequisites, cost controls and network plan.
+Next action: Review the new Azure subscription, check budget/alert options, available quotas and regional VM sizes/pricing, and finalize the cost-aware resource plan before creating any resources.
+
+Start by continuing from the current phase, not by rebuilding the basic Jenkins CI
+
+
+
+
+
+
+
+
+
+
+00
+
+Architecture, prerequisites and cost safety
+Start here
+- Review CI vs CD, controller vs agent, build artifact vs source code.
+- Draw the full deployment flow and understand each resource's role.
+- Inspect the new Azure for Students subscription, quotas, available VM sizes and regional pricing.
+- Set up cost alerts/budget monitoring and decide a cleanup strategy.
+- Plan the resource group, network, access rules and naming convention.
+Exit condition: You can explain the design before creating resources.
+
+
+
+01
+
+Prepare the application and GitHub repository
+- Reuse your existing .NET CI project as a starting point, rather than repeating basic CI.
+- Review the API endpoints, tests, health endpoint and Jenkinsfile.
+- Add a meaningful release version and build metadata.
+- Decide how application configuration and secrets will be supplied at runtime.
+- Make a code change and commit it to GitHub.
+Exit condition: The repository is ready for a multi-stage deployment pipeline.
+
+
+
+02
+
+Build the Azure foundation
+- Create the resource group and inspect available VM SKUs.
+- Design a VNet and subnet for Jenkins and the application server.
+- Configure NSGs with minimum required access.
+- Create the controller VM and establish SSH access.
+- Access the Jenkins UI through an SSH tunnel instead of exposing port 8080 publicly.
+- Enable shutdown and cost-review procedures.
+Exit condition: Jenkins is reachable securely, and network rules are understood.
+
+
+
+03
+
+Harden and configure the Jenkins controller
+- Understand JENKINS_HOME, jobs, workspaces, plugins and credentials.
+- Configure GitHub access securely.
+- Set up the Pipeline from SCM.
+- Keep controller workload low; disable built-in build execution where practical.
+- Review plugin updates, authentication, backup considerations and log locations.
+Exit condition: The controller can load the pipeline from GitHub and coordinate work.
+
+
+
+04
+
+Create and connect the dedicated build agent
+- Provision a separate Linux VM, after checking its cost and quota.
+- Install the required .NET SDK and Git.
+- Connect the agent using a secure method and least-privilege credentials.
+- Configure one executor initially to avoid competing .NET builds.
+- Add labels and route the build stage to the agent.
+- Confirm that the controller orchestrates while the agent executes the workload.
+Exit condition: The build runs on the agent, not on the controller.
+
+
+
+05
+
+Design the CI pipeline for release quality
+- Checkout the requested branch or commit.
+- Restore dependencies, build in Release mode and run tests.
+- Publish the application.
+- Fail fast if a required stage fails.
+- Capture test results, logs and build metadata.
+- Package the published output into a ZIP.
+- Record a unique build/release version and calculate a checksum.
+Exit condition: A successful pipeline produces a traceable deployable package; failed tests block release.
+
+
+
+06
+
+Set up artifact storage
+- Create a private Azure Storage account and Blob container.
+- Configure Jenkins authentication without embedding account keys in source code.
+- Upload the versioned ZIP after a successful build.
+- Store metadata such as commit SHA, build number and checksum.
+- Download and verify the exact package intended for deployment.
+- Define a retention policy and remove old test artifacts when appropriate.
+Exit condition: The deployment process can retrieve a specific release independently of the Jenkins workspace.
+
+Blob storage has storage, operation and potential network-transfer charges. Keep the account private and the artifact count small.
+
+
+
+07
+
+Prepare the application server
+- Provision a separate deployment VM.
+- Install the .NET runtime needed by the published application.
+- Create a dedicated Linux service account and application directory.
+- Configure ASP.NET Core as a systemd service.
+- Configure environment variables outside the application package.
+- Set up a health endpoint and restrict network access.
+- Verify a manual deployment before automating it.
+Exit condition: The API runs reliably as a managed service and survives a service restart or VM reboot.
+
+
+
+08
+
+Automate Continuous Deployment
+- Add a deployment stage to the Jenkins pipeline.
+- Select the artifact to deploy.
+- Transfer or download the artifact securely to the application server.
+- Validate the package before installation.
+- Keep the current release intact until the new release is ready.
+- Activate the new release, restart the service and perform health checks.
+- Mark the release as successful only after verification.
+Exit condition: A code change can move from GitHub through CI to a running application with minimal manual intervention.
+
+
+
+09
+
+Rollback and failure handling
+- Preserve the last known-good release.
+- Introduce a controlled failure to test the deployment pipeline.
+- Detect failed service startup or unhealthy responses.
+- Stop the rollout and restore the previous version.
+- Confirm rollback with an HTTP health check.
+- Test what happens when the agent disconnects, tests fail or artifact download fails.
+Exit condition: A bad release does not remain active just because the build succeeded.
+
+
+
+10
+
+Environments, approvals and release promotion
+- Introduce development/staging and production-style deployment stages.
+- Add a manual approval before a production-style release.
+- Promote the same artifact instead of rebuilding it for each environment.
+- Separate environment configuration and credentials.
+- Understand database migration risks and why application rollback does not automatically roll back database changes.
+Exit condition: You understand controlled releases rather than simply deploying every build everywhere.
+
+
+
+11
+
+Monitoring, logs and troubleshooting
+- Monitor Jenkins build failures and agent availability.
+- Inspect application logs through journalctl and systemd.
+- Test service health and investigate failed deployments.
+- Add appropriate Azure VM metrics and diagnostic collection.
+- Understand alerting for CPU, disk space, application availability and repeated failures.
+- Investigate a simulated production incident using evidence, not guesswork.
+Exit condition: You can trace a failure from a Jenkins stage to the host or application causing it.
+
+
+
+12
+
+Security, documentation and final assessment
+- Review SSH access, NSGs, identities, credentials and secret exposure.
+- Check artifact permissions and release integrity.
+- Document architecture, deployment flow, recovery steps and known limitations.
+- Prepare interview explanations and troubleshoot several intentionally broken scenarios.
+- Remove unused resources and verify the final cost state.
+Exit condition: You can demonstrate, explain and troubleshoot the complete system.
+
+
+
+4. What the final project should demonstrate
+By the end, you should be able to show this end-to-end sequence:
+1. Push a code change to GitHub.
+2. Jenkins detects the change and loads the Jenkinsfile.
+3. The controller schedules the work on the dedicated agent.
+4. The agent builds and tests the .NET application.
+5. A versioned ZIP is published to private Blob Storage.
+6. The CD stage deploys the chosen package to the application VM.
+7. A health check verifies the deployment.
+8. A failed release triggers recovery to a known-good version.
+9. Logs and monitoring help explain any failure.
+10. You can clean up the environment and explain the associated Azure costs.
+Later, we can add a separate frontend and database tier, or introduce Docker and Kubernetes after you have learned them. They are not prerequisites for completing this project.
+5. Cost and security rules for every phase
+Because your Azure account is new, we will check costs and available resources before creating billable infrastructure.
+- No assumption of free resources: Azure for Students does not mean every VM, storage operation, IP or transfer is free.
+- One phase at a time: Do not provision the entire architecture at once.
+- Check SKU and quota availability: Confirm the selected VM size is available in the chosen region before deploying.
+- Keep network access private where possible: Do not expose Jenkins port 8080 directly to the internet. Restrict SSH to your current public IP when practical.
+- Avoid unnecessary outbound traffic: Do not run public downloads, traffic generators or unrestricted tests against your VMs.
+- Monitor spending: Set budget alerts where supported, check Cost Management regularly, and remember that alerts are not spending caps.
+- Clean up deliberately: Stop or delete resources when not in use. Stopping a VM may not stop charges for its disks, reserved IPs or storage. Deleting a resource group removes its contained resources, so verify what it contains first.
+- Use minimal artifacts: Store only the releases needed for the lab and avoid unnecessary data retention.
+We’ll check whether the budget and alert features are supported by your subscription before relying on them.
+6. How we will learn each phase
+For each phase, we’ll follow the same sequence:
+1. Concepts: What the component is and why real teams use it.
+2. Architecture: Where it sits in the overall flow and what communicates with it.
+3. Implementation: Azure Portal first when practical, followed by commands where useful.
+4. Verification: Commands, logs or portal checks to prove it works.
+5. Failure exercise: A controlled failure to understand troubleshooting.
+6. Revision notes: Short notes, key terms and interview questions.
+7. Cost and cleanup: Identify what remains billable before moving forward.
+We will proceed step by step. You can reply done after completing a step, and I’ll continue from there.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Jenkins platform fundamentals
+
+What Jenkins is, controller vs. agent, jobs, builds, executors, queue, workspace, plugins, nodes and configuration.
+Start here
+
+
+
+02
+
+Jobs and pipeline types
+
+Freestyle vs. Pipeline, Declarative vs. Scripted Pipeline, Multibranch Pipeline, Pipeline from SCM and when to use each.
+
+
+
+03
+
+Triggers and event-driven CI
+
+Webhooks, polling, scheduled builds, manual runs, branch and pull-request builds, duplicate triggers.
+
+
+
+04
+
+Pipeline execution and reliability
+
+Queueing, executors, stages, steps, parallelism, timeouts, retries, post-actions, failure propagation and workspace isolation.
+
+
+
+05
+
+Security and credentials
+
+Credential IDs, credential scope, RBAC, least privilege, secrets in logs, untrusted pull requests and agent isolation.
+
+
+
+06
+
+Artifacts and release management
+
+Build once, immutable artifacts, JFrog, artifact metadata, versioning, environment promotion, approvals and rollback.
+
+
+
+07
+
+Production deployment patterns
+
+Deployment agents, SSH, service restarts, health checks, blue-green and rolling deployments, database migrations, recovery.
+
+
+
+08
+
+Operations and CTO scenarios
+
+Controller outage, overloaded queues, failed releases, credential compromise, flaky builds, plugin upgrades, backups, monitoring and scaling.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+The subscription 5a2a1069-c5b0-494d-abf6-f15ead8ee28d is in a Disabled state because it was suspended for a security policy violation, not for a billing issue. The suspension notice references case SIR25016267 and states that an outbound denial-of-service attack was detected. The activity was attributed to the resource jenkins-controller-vm in resource group rg-jenkins in koreacentral, with source IP 72.155.73.40 at 2026-10-26T11:40:09.998848Z. The VM is currently stopped and deallocated due to a customer-initiated action, but the subscription disablement itself is explained by the detected security incident.
+
+The subscription 5a2a1069-c5b0-494d-abf6-f15ead8ee28d is in Disabled state.
+
+The evidence points to a security suspension, not a billing issue:
+
+A security advisory states the subscription was suspended for violating the Microsoft Online Subscription Agreement.
+The notice references case SIR25016267 and says an outbound denial-of-service attack was detected.
+The activity was attributed to resource jenkins-controller-vm in rg-jenkins in koreacentral.
+The notice identifies source IP 72.155.73.40 and time 2026-10-26T11:40:09.998848Z.
+Current VM health also shows jenkins-controller-vm is stopped and deallocated due to a customer-initiated action, but the subscription disablement itself is explained by the security violation above.

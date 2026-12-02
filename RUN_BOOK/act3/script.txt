@@ -1,0 +1,472 @@
+# ============================================================
+# Azure Automation Runbook
+# SQL Database Backup -> Azure Blob Storage
+# PowerShell 7.2
+# ============================================================
+
+$ErrorActionPreference = "Stop"
+
+
+# ============================================================
+# CONFIGURATION
+# ============================================================
+
+$TargetSubscriptionId = "6910c0dc-ba5e-4d6e-be6a-fa6f0db177a9"
+
+# ------------------------------------------------------------
+# SQL DATABASE
+# ------------------------------------------------------------
+
+$DatabaseResourceGroupName = "rg-primary-centralus"
+$ServerName                = "secondary-db-server"
+$DatabaseName              = "secondary-db"
+
+# SQL Authentication
+$SqlAdminUsername = "sqladmin"
+
+# IMPORTANT:
+# Replace this with the NEW SQL password.
+# Do not use the password previously exposed in chat.
+#password dena h 
+
+
+# ------------------------------------------------------------
+# STORAGE ACCOUNT
+# ------------------------------------------------------------
+
+$StorageResourceGroupName = "3activity"
+$StorageAccountName       = "backupstorage3act"
+$ContainerName            = "db-backups"
+
+
+# ------------------------------------------------------------
+# RETENTION
+# ------------------------------------------------------------
+
+$RetentionDays = 30
+
+
+# ------------------------------------------------------------
+# BACKUP FILE NAME
+# ------------------------------------------------------------
+
+$Timestamp      = Get-Date -Format "yyyyMMdd-HHmmss"
+$BackupFileName = "$DatabaseName-$Timestamp.bacpac"
+
+
+# ============================================================
+# START
+# ============================================================
+
+Write-Output ""
+Write-Output "============================================================"
+Write-Output "SQL DATABASE BACKUP RUNBOOK"
+Write-Output "============================================================"
+Write-Output "Database RG : $DatabaseResourceGroupName"
+Write-Output "SQL Server  : $ServerName"
+Write-Output "Database    : $DatabaseName"
+Write-Output "Storage RG  : $StorageResourceGroupName"
+Write-Output "Storage     : $StorageAccountName"
+Write-Output "Container   : $ContainerName"
+Write-Output "Backup File : $BackupFileName"
+Write-Output "Retention   : $RetentionDays days"
+Write-Output "============================================================"
+
+
+# ============================================================
+# 1. AZURE CLI LOGIN
+# ============================================================
+
+Write-Output ""
+Write-Output "------------------------------------------------------------"
+Write-Output "1. Logging in to Azure CLI using Managed Identity..."
+Write-Output "------------------------------------------------------------"
+
+az login --identity --only-show-errors
+
+if ($LASTEXITCODE -ne 0) {
+    throw "Azure CLI Managed Identity login failed."
+}
+
+Write-Output "Azure CLI login successful."
+
+
+# ============================================================
+# 2. SET AZURE CLI SUBSCRIPTION
+# ============================================================
+
+Write-Output ""
+Write-Output "Setting Azure CLI subscription..."
+
+az account set `
+    --subscription $TargetSubscriptionId
+
+if ($LASTEXITCODE -ne 0) {
+    throw "Failed to set Azure CLI subscription."
+}
+
+Write-Output "Azure CLI subscription set successfully."
+
+
+# ============================================================
+# 3. CONNECT AZ POWERSHELL
+# ============================================================
+
+Write-Output ""
+Write-Output "------------------------------------------------------------"
+Write-Output "2. Connecting Az PowerShell using Managed Identity..."
+Write-Output "------------------------------------------------------------"
+
+Connect-AzAccount `
+    -Identity `
+    -ErrorAction Stop
+
+Set-AzContext `
+    -SubscriptionId $TargetSubscriptionId `
+    -ErrorAction Stop
+
+$CurrentContext = Get-AzContext
+
+Write-Output "Az PowerShell authentication successful."
+Write-Output "Subscription    : $($CurrentContext.Subscription.Name)"
+Write-Output "Subscription ID : $($CurrentContext.Subscription.Id)"
+
+
+# ============================================================
+# 4. VALIDATE SQL DATABASE
+# ============================================================
+
+Write-Output ""
+Write-Output "------------------------------------------------------------"
+Write-Output "3. Validating SQL Database..."
+Write-Output "------------------------------------------------------------"
+
+$DatabaseInfo = Get-AzSqlDatabase `
+    -ResourceGroupName $DatabaseResourceGroupName `
+    -ServerName $ServerName `
+    -DatabaseName $DatabaseName `
+    -ErrorAction Stop
+
+Write-Output "Database found."
+Write-Output "Database Name : $($DatabaseInfo.DatabaseName)"
+Write-Output "Status        : $($DatabaseInfo.Status)"
+Write-Output "Edition       : $($DatabaseInfo.Edition)"
+
+
+# ============================================================
+# 5. GET STORAGE ACCOUNT
+# ============================================================
+
+Write-Output ""
+Write-Output "------------------------------------------------------------"
+Write-Output "4. Getting Storage Account..."
+Write-Output "------------------------------------------------------------"
+
+$StorageAccount = Get-AzStorageAccount `
+    -ResourceGroupName $StorageResourceGroupName `
+    -Name $StorageAccountName `
+    -ErrorAction Stop
+
+Write-Output "Storage Account found."
+Write-Output "Storage Account : $($StorageAccount.StorageAccountName)"
+
+
+# ============================================================
+# 6. GET STORAGE ACCOUNT KEY
+# ============================================================
+
+Write-Output ""
+Write-Output "Getting Storage Account key..."
+
+$StorageKeys = Get-AzStorageAccountKey `
+    -ResourceGroupName $StorageResourceGroupName `
+    -Name $StorageAccountName `
+    -ErrorAction Stop
+
+$StorageKey = $StorageKeys[0].Value
+
+if ([string]::IsNullOrWhiteSpace($StorageKey)) {
+    throw "Storage Account key could not be retrieved."
+}
+
+Write-Output "Storage Account key retrieved successfully."
+
+
+# ============================================================
+# 7. CREATE STORAGE CONTEXT
+# ============================================================
+
+Write-Output ""
+Write-Output "Creating Storage Context..."
+
+$StorageContext = New-AzStorageContext `
+    -StorageAccountName $StorageAccountName `
+    -StorageAccountKey $StorageKey `
+    -ErrorAction Stop
+
+Write-Output "Storage Context created successfully."
+
+
+# ============================================================
+# 8. CHECK / CREATE CONTAINER
+# ============================================================
+
+Write-Output ""
+Write-Output "------------------------------------------------------------"
+Write-Output "5. Checking Blob Container..."
+Write-Output "------------------------------------------------------------"
+
+$Container = Get-AzStorageContainer `
+    -Name $ContainerName `
+    -Context $StorageContext `
+    -ErrorAction SilentlyContinue
+
+if ($null -eq $Container) {
+
+    Write-Output "Container does not exist."
+    Write-Output "Creating container: $ContainerName"
+
+    New-AzStorageContainer `
+        -Name $ContainerName `
+        -Context $StorageContext `
+        -Permission Off `
+        -ErrorAction Stop
+
+    Write-Output "Container created successfully."
+
+}
+else {
+
+    Write-Output "Container already exists: $ContainerName"
+
+}
+
+
+# ============================================================
+# 9. PREPARE BACPAC URI
+# ============================================================
+
+Write-Output ""
+Write-Output "------------------------------------------------------------"
+Write-Output "6. Preparing BACPAC destination..."
+Write-Output "------------------------------------------------------------"
+
+# IMPORTANT:
+# No SAS token is used here.
+# We use StorageAccessKey with the storage account key.
+
+$BlobUrl = "https://$StorageAccountName.blob.core.windows.net/$ContainerName/$BackupFileName"
+
+Write-Output "BACPAC destination prepared."
+Write-Output "Container : $ContainerName"
+Write-Output "File      : $BackupFileName"
+
+
+# ============================================================
+# 10. PREPARE SQL PASSWORD
+# ============================================================
+
+Write-Output ""
+Write-Output "Preparing SQL administrator credentials..."
+
+if (
+    [string]::IsNullOrWhiteSpace($SqlAdminPasswordPlainText) -or
+    $SqlAdminPasswordPlainText -eq "REPLACE_WITH_NEW_PASSWORD"
+) {
+    throw "SQL administrator password has not been configured."
+}
+
+$SqlAdminPassword = ConvertTo-SecureString `
+    $SqlAdminPasswordPlainText `
+    -AsPlainText `
+    -Force
+
+Write-Output "SQL administrator credentials prepared."
+
+
+# ============================================================
+# 11. START AZURE SQL EXPORT
+# ============================================================
+
+Write-Output ""
+Write-Output "------------------------------------------------------------"
+Write-Output "7. Starting SQL Database Export..."
+Write-Output "------------------------------------------------------------"
+
+Write-Output "Database : $DatabaseName"
+Write-Output "Server   : $ServerName"
+Write-Output "Output   : $BackupFileName"
+
+$ExportRequest = New-AzSqlDatabaseExport `
+    -ResourceGroupName $DatabaseResourceGroupName `
+    -ServerName $ServerName `
+    -DatabaseName $DatabaseName `
+    -StorageKeyType "StorageAccessKey" `
+    -StorageKey $StorageKey `
+    -StorageUri $BlobUrl `
+    -AdministratorLogin $SqlAdminUsername `
+    -AdministratorLoginPassword $SqlAdminPassword `
+    -ErrorAction Stop
+
+Write-Output ""
+Write-Output "SQL export request submitted successfully."
+
+
+# ============================================================
+# 12. MONITOR EXPORT STATUS
+# ============================================================
+
+Write-Output ""
+Write-Output "------------------------------------------------------------"
+Write-Output "8. Monitoring SQL Database Export..."
+Write-Output "------------------------------------------------------------"
+
+$OperationStatusLink = $ExportRequest.OperationStatusLink
+
+if ([string]::IsNullOrWhiteSpace($OperationStatusLink)) {
+    throw "Export request did not return an operation status link."
+}
+
+Write-Output "Export operation started."
+Write-Output "Waiting for Azure SQL export to complete..."
+
+
+$MaxAttempts = 180
+$Attempt     = 0
+$ExportStatus = $null
+
+do {
+
+    $Attempt++
+
+    Start-Sleep -Seconds 10
+
+    $ExportStatus = Get-AzSqlDatabaseImportExportStatus `
+        -OperationStatusLink $OperationStatusLink `
+        -ErrorAction Stop
+
+    Write-Output "Export status check $Attempt : $($ExportStatus.Status)"
+
+    if ($ExportStatus.Status -eq "Succeeded") {
+        break
+    }
+
+    if ($ExportStatus.Status -eq "Failed") {
+
+        $ErrorMessage = $ExportStatus.ErrorMessage
+
+        if ([string]::IsNullOrWhiteSpace($ErrorMessage)) {
+            $ErrorMessage = "Azure SQL export returned Failed status."
+        }
+
+        throw $ErrorMessage
+    }
+
+    if ($Attempt -ge $MaxAttempts) {
+        throw "SQL export did not complete within the expected time."
+    }
+
+}
+while ($true)
+
+
+Write-Output ""
+Write-Output "SQL Database export completed successfully."
+
+
+# ============================================================
+# 13. VERIFY BACPAC BLOB
+# ============================================================
+
+Write-Output ""
+Write-Output "------------------------------------------------------------"
+Write-Output "9. Verifying BACPAC Blob..."
+Write-Output "------------------------------------------------------------"
+
+$BackupBlob = Get-AzStorageBlob `
+    -Container $ContainerName `
+    -Blob $BackupFileName `
+    -Context $StorageContext `
+    -ErrorAction SilentlyContinue
+
+if ($null -eq $BackupBlob) {
+    throw "SQL export reported success, but the BACPAC blob was not found."
+}
+
+Write-Output "Backup verified successfully."
+Write-Output "Blob Name : $($BackupBlob.Name)"
+Write-Output "Size      : $($BackupBlob.Length) bytes"
+Write-Output "Modified  : $($BackupBlob.LastModified)"
+
+
+# ============================================================
+# 14. RETENTION CLEANUP
+# ============================================================
+
+Write-Output ""
+Write-Output "------------------------------------------------------------"
+Write-Output "10. Applying $RetentionDays-day retention policy..."
+Write-Output "------------------------------------------------------------"
+
+$ThresholdDate = (Get-Date).ToUniversalTime().AddDays(-$RetentionDays)
+
+Write-Output "Retention cutoff : $ThresholdDate"
+
+$Blobs = @(Get-AzStorageBlob `
+    -Container $ContainerName `
+    -Context $StorageContext `
+    -ErrorAction Stop)
+
+$DeletedCount = 0
+
+if ($Blobs.Count -eq 0) {
+
+    Write-Output "No blobs found in container."
+
+}
+else {
+
+    Write-Output "Total blobs found : $($Blobs.Count)"
+
+    foreach ($Blob in $Blobs) {
+
+        if ($Blob.LastModified -lt $ThresholdDate) {
+
+            Write-Output ""
+            Write-Output "Deleting old backup..."
+            Write-Output "Blob          : $($Blob.Name)"
+            Write-Output "Last Modified : $($Blob.LastModified)"
+
+            Remove-AzStorageBlob `
+                -Container $ContainerName `
+                -Blob $Blob.Name `
+                -Context $StorageContext `
+                -Force `
+                -ErrorAction Stop
+
+            $DeletedCount++
+
+            Write-Output "Deleted successfully."
+
+        }
+    }
+}
+
+
+# ============================================================
+# 15. FINAL STATUS
+# ============================================================
+
+Write-Output ""
+Write-Output "============================================================"
+Write-Output "BACKUP RUNBOOK COMPLETED SUCCESSFULLY"
+Write-Output "============================================================"
+Write-Output "Database       : $DatabaseName"
+Write-Output "SQL Server     : $ServerName"
+Write-Output "Backup File    : $BackupFileName"
+Write-Output "Storage        : $StorageAccountName"
+Write-Output "Container      : $ContainerName"
+Write-Output "Backup Size    : $($BackupBlob.Length) bytes"
+Write-Output "Old Backups    : $DeletedCount deleted"
+Write-Output "Retention      : $RetentionDays days"
+Write-Output "============================================================"

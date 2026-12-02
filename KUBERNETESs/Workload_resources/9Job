@@ -1,0 +1,97 @@
+Ab imagine karo ChatApp mein ek database migration karni hai.
+
+For example:
+ALTER TABLE messages
+ADD COLUMN created_at TIMESTAMP;
+
+Kya iske liye permanent Deployment banana chahiye?
+--Nahi.
+
+Migration ek task hai. Ek baar successfully complete ho gaya toh usko continuously run karne ki zaroorat nahi.
+
+to job bna do ik bar kam krne k bad bnd ho jaegi.
+
+
+       Job
+        |
+        v
+      Pod
+        |
+        v
+   Run migration
+        |
+    +---+---+
+    |       |
+ Success  Failure
+    |       |
+    v       v
+Complete  Retry if allowed
+
+
+
+Real-world use cases
+- Database migrations.
+- One-time data processing.
+- Batch processing.
+- Initial data import.
+- Report generation.
+
+
+
+
+apiVersion: batch/v1
+kind: Job
+
+metadata:
+  name: database-migration
+  namespace: chatapp
+
+spec:
+  backoffLimit: 3
+
+  activeDeadlineSeconds: 300
+
+  template:
+    spec:
+      restartPolicy: Never
+
+      containers:
+        - name: migration
+          image: busybox:1.36
+
+          command:
+            - sh
+            - -c
+            - "echo Running database migration && sleep 10 && echo Migration completed"
+
+
+
+
+
+# Create
+kubectl apply -f job.yaml
+
+# Jobs
+kubectl get jobs
+
+# Pods
+kubectl get pods
+
+# Details
+kubectl describe job database-migration
+
+# Logs
+kubectl logs job/database-migration
+
+# Delete
+kubectl delete job database-migration
+
+
+
+
+trobleshooting
+kubectl get jobs
+kubectl get pods
+kubectl describe job database-migration
+kubectl logs <pod-name>
+kubectl get events --sort-by=.metadata.creationTimestamp

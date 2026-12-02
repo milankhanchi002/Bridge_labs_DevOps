@@ -1,0 +1,65 @@
+ Kubernetes directly container ko manage nahi karta. Kubernetes Pod ko manage 
+ karta hai, aur Pod ke andar ek ya multiple containers ho sakte hain.
+
+
+ 1. Shared Network
+Ek Pod ke andar saare containers same network namespace share karte hain.
+Example:
+- API container: Port 8080
+- Sidecar: Port 9000
+Dono ek dusre ko localhost se access kar sakte hain.
+Dhyan rahe: Same Pod ke do containers same port par simultaneously listen nahi kar sakte.
+
+
+2.Pod IP
+
+Har Pod ko apna IP address milta hai.
+
+Example:
+Frontend Pod 1: 10.244.1.5
+Frontend Pod 2: 10.244.2.8
+Backend Pod 1:  10.244.1.6
+Backend Pod 2:  10.244.2.9
+
+
+Pod recreate hone par IP change ho sakta hai.
+
+
+
+ apiVersion: v1
+kind: Pod
+metadata:
+  name: mypod
+spec:
+  containers:
+  - name: web
+    image: nginx
+
+
+
+kubectl apply -f app.yaml
+
+kubectl run akela-pod --image=nginx                       # seedha Pod
+# Pod create
+kubectl apply -f pod.yaml
+
+# List Pods
+kubectl get pods
+
+# Detailed information
+kubectl describe pod backend-pod
+
+# Pod ke logs
+kubectl logs backend-pod
+
+# Live logs
+kubectl logs -f backend-pod
+
+# Container ke andar jaana
+kubectl exec -it backend-pod -- sh
+
+# Pod ka YAML
+kubectl get pod backend-pod -o yaml
+
+# Pod delete
+kubectl delete pod backend-pod

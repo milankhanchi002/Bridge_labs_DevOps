@@ -1,0 +1,99 @@
+sudo docker run -d --name xray-box --memory=256m --cpus=0.5 nginx
+  123  PID=$(sudo docker inspect -f '{{.State.Pid}}' xray-box)
+  124  CID=$(sudo docker inspect -f '{{.Id}}' xray-box)
+  125  echo "Host PID: $PID | Container ID: $CID"
+  126  ps -fp $PID
+  127  sudo docker exec xray-box ps aux
+  128  sudo lsns -p $PID
+  129  sudo docker exec xray-box ls /proc
+  130  CGROUP="/sys/fs/cgroup/system.slice/docker-${CID}.scope"
+  131  cat $CGROUP/memory.max
+  132  cat $CGROUP/cpu.max
+  133  cat $CGROUP/cgroup.procs
+  134  sudo grep ' / / ' /proc/$PID/mountinfo | tr ',' '\n' | grep -E 'lowerdir|upperdir'
+  135  sudo docker exec xray-box sh -c 'echo "Hello from Container!" > /milan-secret.txt'
+  136  sudo find /var/lib/containerd/ -name "milan-secret.txt" -exec ls -l {} + -exec cat {} +
+
+
+
+  Yeh containerd-shim-runc-v2 process hai! Jab aap ps -fp 6783 chalayenge, toh aapko dikhega
+   ki har container ko zinda rakhne aur uske logs/exit-code pakadne ke liye ek chhota sa shim 
+   process host par baitha hota hai (jisse Docker daemon restart hone par bhi containers band 
+   nahi hote).
+
+
+
+                [1. Docker CLI] ──(REST API)──> [2. dockerd] ──(gRPC)──> [3.containerd]
+                                                                                 │
+                                                                        (Spawns shim & runc)
+                                                                                 ▼
+[8.nginx starts] <── [7.cgroup Limits] <── [6.Namespaces] <── [5.Linux Kernel] <── [4.runc]
+   (PID 1 inside)      (CPU/RAM quota)       (PID, NET, MNT)      (System Calls)
+
+
+
+
+   Step 1 — CLI (docker run nginx):
+Aap terminal par command chalate hain. Docker Client use parse karke ek HTTP POST request 
+banata hai aur /var/run/docker.sock ke through dockerd ko bhejta hai.
+
+Step 2 — Docker Daemon (dockerd):dockerd request receive karta hai. Agar nginx image local disk par nahi hai,
+ toh pehle use Docker Hub se pull karwata hai. Phir container ke liye virtual network (172.17.0.2) aur
+  storage setup karne ke baad, dockerd gRPC API ke through containerd ko bolta hai: "Is container ko start karo."
+
+Step 3 — containerd:containerd image ki read-only layers aur ek nayi writable layer ko OverlayFS ke 
+through merge karke root filesystem taiyaar karta hai. Phir yeh ek lightweight containerd-shim process
+ start karta hai aur runc ko container ki config file (config.json) pakda deta hai.
+
+Step 4 — runc:runc us config.json file ko padhta hai (jisme likha hota hai ki kaunse namespaces banante 
+hain, kitni RAM/CPU deni hai, aur kaunsi command nginx chalani hai) aur seedha Linux
+ Kernel ko system calls (clone(), unshare()) bhejta hai.
+
+Step 5 — Linux Kernel:
+Linux Kernel runc ke instructions receive karta hai aur ek naya isolated execution environment taiyaar
+ karna shuru karta hai (yaad rakhiye: yahan koi naya OS boot 
+nahi hota, host ka hi Linux Kernel saara kaam karta hai).
+
+Step 6 — Namespace Creation (Isolation):
+Kernel is naye process ke liye alag Namespaces banata hai:
+
+PID NS: Taaki nginx ko khud PID 1 dikhe.
+
+NET NS: Taaki nginx ko apna alag IP aur ports milein.
+
+MNT NS: Taaki nginx ko sirf OverlayFS wala folder (/) dikhe, host ki hard drive nahi.
+
+UTS & IPC NS: Alag hostname aur shared memory ke liye.
+
+Step 7 — cgroup Creation (Resource Limits):
+Kernel /sys/fs/cgroup/ mein is container ka folder banata hai. Agar aapne --memory=256m --cpus=0.5 diya 
+tha, toh woh limits wahan set ho jati hain taaki container host ki saari RAM/CPU na kha sake.
+
+Step 8 — Process Starts (Aur runc Exit Ho Jata Hai!):
+Saari deewarein (Namespaces) aur limits (cgroups) lagne ke baad, Kernel us dabbe ke andar nginx 
+process ko execute kar deta hai.
+
+Jaise hi nginx start hota hai, runc ka kaam khatam aur runc exit ho jata hai!
+
+containerd-shim us nginx process ka Parent (PPID) ban kar use monitor karta rehta hai (logs aur exit
+ code ke liye)—isiliye baad mein dockerd restart hone par bhi 
+container chalta rehta hai!
+
+
+
+
+
+
+
+
+Galti jo beginners karte hain: sudo apt install docker.io — Yeh Ubuntu ki purani repository 
+se outdated version dalta hai.
+
+
+sudo apt-get install docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+sudo usermod -aG docker $USER
+newgrp docker
+sudo systemctl enable docker.service
+sudo systemctl enable containerd.service
+docker version
+docker info

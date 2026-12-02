@@ -1,0 +1,5 @@
+-refresh-only
+Reconcile Terraform state with actual infrastructure without changing infrastructure.
+
+-target
+Temporarily focus a plan/apply on a specific resource and its relevant dependencies.

@@ -1,0 +1,34 @@
+1.Metrics — Kitna load hai?
+Numerical values jo time ke saath measure hoti hain.
+Example: VM CPU usage 20% se badhkar 95% ho gaya.
+Real use: CPU threshold cross hote hi alert bhejna.
+
+
+2.Logs — Kya hua tha?
+Individual events aur activities ka record.
+Example: ERROR: Database connection timeout
+Real use: Failed requests ya authentication errors investigate karna.
+
+
+
+3.Traces — Request slow kahan hui?
+Ek request ka multiple services ke through journey aur timing.
+Example: Django API ko 3 seconds lag rahe hain, jisme SQL query 2.5 seconds le rahi hai.
+Real use: Slow database dependency identify karna.
+
+
+4. Azure Monitor ke andar data kaise aata hai?
+Ek important distinction samjho: Azure Monitor khud ek monitoring platform hai. Har resource ka data ek hi mechanism se collect nahi hota.
+Datasource	                     Example	                                 Collection
+Azure platform	                 VM CPU percentage	                       Azure platform metrics
+Guest OS                         Linux memory usage	                       Azure Monitor Agent aur configured collection
+Resource logs	                   Supported firewall events	               Diagnostic settings
+Application	                     API failures, request duration	           Application Insights instrumentation
+
+
+
+Maan lo tumhare paas Azure VM hai.
+- Azure platform VM CPU metrics provide kar sakta hai, bina agent install kiye.
+- Guest OS ke andar ki memory ya custom log information ke liye additional collection configuration ki zaroorat ho sakti hai.
+- Firewall ke supported logs ko Log Analytics mein bhejne ke liye diagnostic settings configure kar sakte ho.
+Isliye monitoring setup karte waqt pehla sawaal hota hai: mujhe kya monitor karna hai, aur us data ko collect karne ka correct method kya hai?

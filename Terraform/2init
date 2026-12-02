@@ -1,0 +1,53 @@
+Phase 2 — Terraform + Cloud
+- AzureRM provider
+- AWS provider
+- GCP provider
+- Provider vs cloud
+- Provider plugins
+- Authentication
+- Azure subscription
+- Service principal / managed identity
+- Multiple providers
+- Provider aliases          
+          
+          
+          
+          
+          
+          
+          
+                         TERRAFORM
+                             │
+                             ↓
+                      Terraform Core
+                             │
+                             ↓
+                  Required Provider
+                             │
+                    ┌────────┼────────┐
+                    ↓        ↓        ↓
+                 AzureRM    AWS     Google
+                 Provider  Provider  Provider
+                    │
+                    ↓
+              Authentication
+                    │
+             ┌──────┴──────┐
+             ↓             ↓
+        Azure CLI      Service Principal
+             │             │
+             │        or Managed Identity
+             │             │
+             └──────┬──────┘
+                    ↓
+              Azure Identity
+                    ↓
+              Azure Subscription
+                    ↓
+                Azure API
+                    ↓
+                   ARM
+                    ↓
+          Azure Resource Provider
+                    ↓
+             Actual Resource

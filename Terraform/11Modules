@@ -1,0 +1,142 @@
+
+module.<module_block_name>.<child_output_name>
+
+ROOT main.tf
+
+module "resource_group_demo" {
+         ↑
+      module name
+}
+
+
+CHILD outputs.tf
+
+output "id" {
+        ↑
+    output name
+}
+
+
+ROOT outputs.tf
+
+output "my_rg_id" {
+         ↑
+    can be ANY name
+
+  value = module.resource_group_demo.id
+                  │             │
+                  │             └── child output
+                  └── root module name
+}
+
+
+module--to--module  communication 
+┌──────────────────────┐
+│   Network Module     │
+│                      │
+│ Creates subnet       │
+│ subnet.id            │
+└──────────┬───────────┘
+           │
+           │ output "subnet_id"
+           ↓
+┌──────────────────────┐
+│      Root Module     │
+│                      │
+│ module.network       │
+│ .subnet_id           │
+└──────────┬───────────┘
+           │
+           │ input subnet_id
+           ↓
+┌──────────────────────┐
+│      VM Module       │
+│                      │
+│ var.subnet_id        │
+│       ↓              │
+│ Creates VM           │
+└──────────────────────┘
+
+
+
+Module-to-module communication is generally done through outputs and inputs. One module exposes a 
+resource attribute through an output, the root module references it using module.<name>.<output>, 
+and passes that value as an input to another module. Terraform automatically builds the dependency 
+graph from that reference.
+
+
+
+Use implicit dependencies when one module consumes another module's output. Use depends_on when a 
+dependency exists logically but isn't represented by a direct value reference.
+
+A module should hide implementation details and expose only the inputs and outputs that callers 
+actually need.
+
+modules/
+├── network/
+├── compute/
+├── database/
+└── monitoring/
+
+
+terraform-project/
+│
+├── main.tf
+├── variables.tf
+├── outputs.tf
+├── providers.tf
+│
+└── modules/
+    │
+    ├── network/
+    │   ├── main.tf
+    │   ├── variables.tf
+    │   └── outputs.tf
+    │
+    ├── vm/
+    │   ├── main.tf
+    │   ├── variables.tf
+    │   └── outputs.tf
+    │
+    └── database/
+        ├── main.tf
+        ├── variables.tf
+        └── outputs.tf
+
+
+
+                         ROOT
+                  │
+       ┌──────────┼──────────┐
+       ↓          ↓          ↓
+    Network      VM       Database
+       │          │          │
+       └──── outputs/inputs ┘
+
+
+
+
+       Module
+ ├── Source       → Where does code come from?
+ ├── Inputs       → What values does it receive?
+ ├── Resources    → What does it create/manage?
+ ├── Outputs      → What does it expose?
+ ├── Dependencies  → What does it depend on?
+ └── Version      → Which module version should be used?
+
+
+
+
+ ─ 1. Workspaces              ← NEXT
+ │
+ ├── 2. Environment strategies
+ │
+ ├── 3. Secrets / sensitive data
+ │
+ ├── 4. Provisioners
+ │
+ ├── 5. fmt / validate / plan
+ │
+ └── 6. Terraform CI/CD basics
+
+

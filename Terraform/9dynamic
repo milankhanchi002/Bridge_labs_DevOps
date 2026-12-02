@@ -1,0 +1,256 @@
+Dynamic blocks are useful when the number/content of nested blocks should be driven by data
+rather than hard-coded Terraform configuration.
+
+
+
+variable "rules" {
+  default = {
+    http = {
+      priority = 100
+      port     = 80
+    }
+
+    https = {
+      priority = 110
+      port     = 443
+    }
+
+    ssh = {
+      priority = 120
+      port     = 22
+    }
+  }
+}
+
+
+
+resource "azurerm_network_security_group" "app" {
+  name = "app-nsg"
+
+  dynamic "security_rule" {
+    for_each = var.rules
+
+    content {
+      name     = security_rule.key
+      priority = security_rule.value.priority
+      port     = security_rule.value.port
+    }
+  }
+}
+
+
+
+
+
+
+
+
+
+
+
+============================================================
+1. DYNAMIC BLOCKS
+============================================================
+
+WHAT IS A DYNAMIC BLOCK?
+------------------------
+- A dynamic block generates repeated NESTED BLOCKS inside ONE Terraform resource.
+- It is useful when the number or content of nested blocks should be driven by data.
+- It does NOT create multiple resource instances.
+
+
+COUNT / FOR_EACH vs DYNAMIC
+---------------------------
+
+count:
+    Creates multiple RESOURCE instances using indexes.
+
+for_each:
+    Creates multiple RESOURCE instances using keys.
+
+dynamic:
+    Creates multiple NESTED BLOCKS inside one resource.
+
+
+Example:
+
+dynamic "security_rule" {
+  for_each = var.rules
+
+  content {
+    name     = security_rule.key
+    priority = security_rule.value.priority
+    port     = security_rule.value.port
+  }
+}
+
+
+HOW DYNAMIC BLOCK WORKS
+-----------------------
+
+1. Terraform gets the collection from for_each.
+2. dynamic iterates over every item.
+3. For every item, Terraform generates one nested block.
+4. Those generated blocks become part of the parent resource.
+
+
+Example variable:
+
+variable "rules" {
+  default = {
+    http = {
+      priority = 100
+      port     = 80
+    }
+
+    https = {
+      priority = 110
+      port     = 443
+    }
+  }
+}
+
+
+FIRST ITERATION:
+
+security_rule.key
+    -> "http"
+
+security_rule.value
+    -> {
+         priority = 100
+         port     = 80
+       }
+
+security_rule.value.priority
+    -> 100
+
+security_rule.value.port
+    -> 80
+
+
+SECOND ITERATION:
+
+security_rule.key
+    -> "https"
+
+security_rule.value.priority
+    -> 110
+
+security_rule.value.port
+    -> 443
+
+
+EFFECTIVELY GENERATES:
+
+security_rule {
+  name     = "http"
+  priority = 100
+  port     = 80
+}
+
+security_rule {
+  name     = "https"
+  priority = 110
+  port     = 443
+}
+
+
+KEY AND VALUE
+-------------
+
+For a map:
+
+for_each = var.rules
+
+Each iteration has:
+
+key
+    -> map key
+
+value
+    -> value belonging to that key
+
+
+IMPORTANT:
+- key and value are not special global Terraform variables.
+- Their names come from the dynamic block iterator.
+
+Example:
+
+dynamic "rule" {
+  for_each = var.rules
+
+  content {
+    name = rule.key
+    port = rule.value.port
+  }
+}
+
+Here:
+    rule.key
+    rule.value
+
+are used.
+
+
+EXPLICIT ITERATOR
+-----------------
+
+You can choose the iterator name:
+
+dynamic "security_rule" {
+  for_each = var.rules
+  iterator = rule
+
+  content {
+    name = rule.key
+    port = rule.value.port
+  }
+}
+
+
+WHEN TO USE DYNAMIC
+-------------------
+
+Useful when:
+
+- Many nested blocks are required.
+- Number of nested blocks changes.
+- Different environments have different nested configuration.
+- Configuration is supplied through variables, tfvars, modules, etc.
+- You want the resource definition to remain reusable.
+
+Common examples:
+
+- NSG security rules
+- Firewall rules
+- Routes
+- Load balancer rules
+- Listeners
+- Access rules
+- Other repeated nested configuration
+
+
+WHEN NOT TO USE DYNAMIC
+-----------------------
+
+If there are only a few fixed blocks, normal blocks may be clearer.
+
+Example:
+
+security_rule {
+  name = "http"
+}
+
+security_rule {
+  name = "https"
+}
+
+You do NOT need dynamic just because it exists.
+
+
+CORE IDEA
+---------
+
+DYNAMIC = Generate repeated nested blocks inside ONE resource.

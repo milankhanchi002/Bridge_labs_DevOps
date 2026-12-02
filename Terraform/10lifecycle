@@ -1,0 +1,28 @@
+lifecycle
+│
+├── create_before_destroy
+│      └─ Create replacement → Destroy old
+│
+├── prevent_destroy
+│      └─ Block Terraform destruction
+│
+├── ignore_changes
+│      └─ Ignore selected configuration drift
+│
+├── replace_triggered_by
+│      └─ A changes → Force B replacement
+│
+├── precondition
+│      └─ Validate BEFORE operation
+│
+└── postcondition
+       └─ Validate AFTER result
+
+
+
+       create_before_destroy → minimize downtime during replacement.
+prevent_destroy → protect critical resources from Terraform destruction.
+ignore_changes → intentionally ignore selected attribute changes.
+replace_triggered_by → force replacement based on another resource/value change.
+precondition → validate assumptions before the operation.
+postcondition → validate the resulting resource after the operation.

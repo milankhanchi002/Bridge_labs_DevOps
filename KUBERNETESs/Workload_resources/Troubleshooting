@@ -1,0 +1,39 @@
+Cluster
+  |
+Nodes
+  |
+Workload
+  |
+Pods
+  |
+Logs + Events
+  |
+Services
+  |
+Networking
+  |
+Application
+  |
+Database
+
+
+
+Task	Command
+All resources	kubectl get all -n chatapp
+Pods	kubectl get pods -o wide -n chatapp
+Deployments	kubectl get deploy -n chatapp
+ReplicaSets	kubectl get rs -n chatapp
+StatefulSets	kubectl get sts -n chatapp
+DaemonSets	kubectl get ds -A
+Jobs	kubectl get jobs -n chatapp
+CronJobs	kubectl get cronjobs -n chatapp
+Describe	kubectl describe pod POD -n chatapp
+Logs	kubectl logs POD -n chatapp
+Previous logs	kubectl logs POD --previous -n chatapp
+Scale	kubectl scale deploy/frontend --replicas=3 -n chatapp
+Rollout	kubectl rollout status deploy/frontend -n chatapp
+Rollback	kubectl rollout undo deploy/frontend -n chatapp
+Apply YAML	kubectl apply -f file.yaml
+Delete YAML resource	kubectl delete -f file.yaml
+Events	kubectl get events -n chatapp
+Resource usage	kubectl top pods -n chatapp

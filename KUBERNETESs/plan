@@ -1,0 +1,126 @@
+Kubernetes Resources – Complete Learning Roadmap
+1. Workload Resources
+Applications ko Kubernetes cluster mein deploy, manage aur run karne ke liye use hote hain.
+Resource	Purpose
+Pod	Kubernetes mein smallest deployable unit
+Deployment	Stateless applications ko manage karta hai
+ReplicaSet	Desired number of Pods maintain karta hai
+StatefulSet	Stateful applications ko manage karta hai
+DaemonSet	Har eligible node par Pod run karta hai
+Job	One-time task execute karta hai
+CronJob	Scheduled tasks execute karta hai
+
+First section completed
+2. Networking Resources
+Applications ke beech communication aur external access manage karte hain.
+Resource	Purpose
+Service	Pods ko stable network access deta hai
+EndpointSlice	Service ke backend Pod endpoints maintain karta hai
+Endpoints	Service ke backend addresses represent karta hai
+Ingress	HTTP/HTTPS external routing define karta hai
+Gateway API	Advanced traffic routing aur gateway management
+NetworkPolicy	Pods ke network traffic ko control karta hai
+
+Service ke types:
+- ClusterIP
+- NodePort
+- LoadBalancer
+- ExternalName
+- Headless Service
+Current learning section
+
+
+3. Configuration Resources
+Application ki configuration aur sensitive information manage karte hain.
+Resource	Purpose
+ConfigMap	Non-sensitive configuration store karta hai
+Secret	Sensitive information store karta hai
+ResourceQuota	Namespace resource consumption limit karta hai
+LimitRange	Container/Pod ke resource requests aur limits define karta hai
+
+4. Storage Resources
+Applications ka persistent data store karne ke liye.
+Resource	Purpose
+Volume	Pod ke andar storage provide karta hai
+PersistentVolume (PV)	Cluster-level storage resource
+PersistentVolumeClaim (PVC)	Storage request karta hai
+StorageClass	Dynamic storage provisioning define karta hai
+VolumeSnapshot	Storage volume ka snapshot create karta hai
+
+5. Security & Access Control Resources
+Cluster aur applications ki security manage karte hain.
+Resource	Purpose
+ServiceAccount	Pods ko identity provide karta hai
+Role	Namespace-level permissions define karta hai
+ClusterRole	Cluster-level permissions define karta hai
+RoleBinding	Role ko user/service account se bind karta hai
+ClusterRoleBinding	ClusterRole ko identity se bind karta hai
+Pod Security Admission	Pod security standards enforce karta hai
+
+6. Autoscaling Resources
+Application aur cluster resources ko automatically scale karne ke liye.
+Resource	Purpose
+HPA	Pods ki replicas automatically scale karta hai
+VPA	Container resource requests recommend/update karta hai
+KEDA	Event-based autoscaling
+Cluster Autoscaler	Cluster nodes ko scale karta hai
+
+7. Scheduling Resources
+Pods kis node par run honge, ye control karte hain.
+Resource	Purpose
+NodeSelector	Specific node par Pod schedule karta hai
+Node Affinity	Advanced node selection
+Pod Affinity	Related Pods ko paas schedule karta hai
+Pod Anti-Affinity	Pods ko alag nodes par schedule karne mein help karta hai
+Taints & Tolerations	Node par scheduling control karte hain
+PriorityClass	Pods ki scheduling priority define karta hai
+PodDisruptionBudget (PDB)	Voluntary disruptions ke time availability protect karta hai
+
+8. Observability & Troubleshooting
+Monitoring, logs aur cluster health ke liye.
+Resource / Component	Purpose
+Events	Cluster mein hone wale events
+Probes	Application health check
+Metrics Server	CPU/memory metrics provide karta hai
+Prometheus	Metrics monitoring
+Grafana	Monitoring dashboards
+Fluent Bit	Log collection
+OpenTelemetry	Metrics, logs aur traces collection
+
+9. Advanced Kubernetes Resources
+Production-level workloads aur cluster management ke liye.
+Resource	Purpose
+CustomResourceDefinition (CRD)	Custom Kubernetes resources define karta hai
+Custom Resources (CR)	CRD ke instances
+Operators	Applications ki lifecycle automate karte hain
+Admission Controllers	API requests ko validate/modify karte hain
+Mutating Webhook	Resources ko modify karta hai
+Validating Webhook	Resources ko validate karta hai
+Lease	Leader election aur heartbeats
+
+
+Humara learning sequence
+1. Workload Resources
+   Completed
+   Pod, Deployment, ReplicaSet, StatefulSet, DaemonSet, Job, CronJob
+2. Networking Resources
+   In progress
+   Service → EndpointSlice → Ingress → Gateway API → NetworkPolicy
+3. Configuration Resources
+4. Storage Resources
+5. Security & Access Control
+6. Autoscaling
+7. Scheduling
+8. Observability & Troubleshooting
+9. Advanced Resources
+
+Har resource ko hum same pattern mein padhenge:
+1. Concept – kya hai aur kyun bana?
+2. Architecture – internally kaise work karta hai?
+3. Visualisation – cluster mein kahan fit hota hai?
+4. Real-world production use case.
+5. YAML practical.
+6. kubectl commands.
+7. Troubleshooting scenarios.
+8. Interview questions and quiz.
+Abhi hum Networking Resources mein Service ke baad EndpointSlice & Endpoints cover karenge, phir Ingress aur Gateway API.

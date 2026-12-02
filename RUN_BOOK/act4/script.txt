@@ -1,0 +1,158 @@
+
+Write-Output "============================================================"
+Write-Output "        AZURE TAG COMPLIANCE SCAN"
+Write-Output "============================================================"
+Write-Output ""
+Write-Output "Authenticating using Managed Identity..."
+
+try {
+    Connect-AzAccount -Identity -ErrorAction Stop | Out-Null
+    Write-Output "Azure authentication successful."
+}
+catch {
+    Write-Error "Azure authentication failed: $($_.Exception.Message)"
+    throw
+}
+
+# ------------------------------------------------------------
+# 2. Get current subscription
+# ------------------------------------------------------------
+
+$context = Get-AzContext
+
+Write-Output ""
+Write-Output "Subscription : $($context.Subscription.Name)"
+Write-Output "Subscription ID : $($context.Subscription.Id)"
+
+# ------------------------------------------------------------
+# 3. Define mandatory tags
+# ------------------------------------------------------------
+
+$requiredTags = @(
+    "Owner",
+    "Environment",
+    "CostCenter"
+)
+
+Write-Output ""
+Write-Output "Mandatory Tags:"
+$requiredTags | ForEach-Object {
+    Write-Output " - $_"
+}
+
+# ------------------------------------------------------------
+# 4. Get Azure resources
+# ------------------------------------------------------------
+
+Write-Output ""
+Write-Output "Scanning Azure resources..."
+
+$resources = Get-AzResource
+
+Write-Output "Total resources found: $($resources.Count)"
+
+# ------------------------------------------------------------
+# 5. Counters
+# ------------------------------------------------------------
+
+$compliantCount = 0
+$nonCompliantCount = 0
+
+$nonCompliantResources = @()
+
+# ------------------------------------------------------------
+# 6. Check every resource
+# ------------------------------------------------------------
+
+foreach ($resource in $resources) {
+
+    $missingTags = @()
+
+    foreach ($requiredTag in $requiredTags) {
+
+        $tagValue = $null
+
+        if ($null -ne $resource.Tags) {
+            $tagValue = $resource.Tags[$requiredTag]
+        }
+
+        if ([string]::IsNullOrWhiteSpace($tagValue)) {
+            $missingTags += $requiredTag
+        }
+    }
+
+    # --------------------------------------------------------
+    # 7. Determine compliance
+    # --------------------------------------------------------
+
+    if ($missingTags.Count -eq 0) {
+
+        $compliantCount++
+
+        Write-Output ""
+        Write-Output "COMPLIANT"
+        Write-Output "Resource : $($resource.Name)"
+        Write-Output "Type     : $($resource.ResourceType)"
+        Write-Output "Resource Group : $($resource.ResourceGroupName)"
+
+    }
+    else {
+
+        $nonCompliantCount++
+
+        $missingTagText = $missingTags -join ", "
+
+        Write-Output ""
+        Write-Output "NON-COMPLIANT"
+        Write-Output "Resource : $($resource.Name)"
+        Write-Output "Type     : $($resource.ResourceType)"
+        Write-Output "Resource Group : $($resource.ResourceGroupName)"
+        Write-Output "Missing Tags : $missingTagText"
+
+        $nonCompliantResources += [PSCustomObject]@{
+            ResourceName = $resource.Name
+            ResourceType = $resource.ResourceType
+            ResourceGroup = $resource.ResourceGroupName
+            ResourceId = $resource.ResourceId
+            MissingTags = $missingTagText
+        }
+    }
+}
+
+# ------------------------------------------------------------
+# 8. Final Compliance Summary
+# ------------------------------------------------------------
+
+Write-Output ""
+Write-Output "============================================================"
+Write-Output "                COMPLIANCE SUMMARY"
+Write-Output "============================================================"
+
+Write-Output "Total Resources     : $($resources.Count)"
+Write-Output "Compliant Resources : $compliantCount"
+Write-Output "Non-Compliant       : $nonCompliantCount"
+
+Write-Output "============================================================"
+
+# ------------------------------------------------------------
+# 9. Display non-compliant resources
+# ------------------------------------------------------------
+
+if ($nonCompliantResources.Count -gt 0) {
+
+    Write-Output ""
+    Write-Output "NON-COMPLIANT RESOURCE DETAILS"
+    Write-Output "------------------------------------------------------------"
+
+    $nonCompliantResources |
+        Format-Table ResourceName, ResourceType, ResourceGroup, MissingTags -AutoSize
+}
+else {
+
+    Write-Output ""
+    Write-Output "All scanned resources have the required compliance tags."
+}
+
+Write-Output ""
+Write-Output "Tag compliance scan completed."
+Write-Output "============================================================"

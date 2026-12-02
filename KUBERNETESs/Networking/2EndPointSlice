@@ -1,0 +1,15 @@
+Maan lo tumhari ChatApp mein:
+- Backend Deployment: 3 replicas
+- Backend Service: backend
+- Service IP: 10.96.0.10
+- Backend Pods ke IPs:
+  - Pod 1 → 10.244.1.5
+  - Pod 2 → 10.244.2.7
+  - Pod 3 → 10.244.3.9
+  
+  2. EndpointSlice kya hai?
+EndpointSlice ek Kubernetes resource hai jo kisi Service ke backend network endpoints ki information maintain karta hai.
+
+Simple language mein:
+- Service = stable entry point.
+- EndpointSlice = Service ke backend Pods ki address list.

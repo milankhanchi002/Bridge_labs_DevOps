@@ -1,0 +1,46 @@
+etcd kya hai?
+
+etcd ek key-value database hai, aur Kubernetes cluster ki yaadasht (memory) hai.
+Cluster ke baare me jo bhi pata hai, wo sab yahin likha hota hai:
+Kitne pods, Deployments, Services hain
+Kaunsa pod kis node pe hai
+Secrets, ConfigMaps, RBAC rules
+Tumne kya maanga (desired state) aur abhi kya chal raha hai (current state)
+
+
+etcd kho gaya to kya hoga?
+Kubernetes ka dimag chala gaya. Node pe jo containers chal rahe hain wo turant 
+band nahi hote, kyunki Kubelet unhe sambhale rehta hai. Par:
+Naya kuch bana nahi sakte, kuch badal nahi sakte
+Self-healing ruk jaati hai
+Cluster ka state hi nahi pata
+
+
+Key-value ka matlab
+/registry/pods/default/akela-pod        -> pod ki poori details
+/registry/deployments/default/my-app    -> Deployment ki details
+/registry/secrets/default/db-password   -> secret
+
+
+Sirf API Server hi etcd se baat karta hai
+
+Diagram me dekha, Scheduler, Controller Manager, Kubelet, kubectl, 
+koi bhi etcd ko seedha nahi chhoota. Sab API Server ke through jaate hain,
+ kyunki wahan authentication, permission aur validation hota hai.
+  Agar koi seedha etcd me likh de to ye saare checks bypass ho jayenge.
+
+
+Distributed hai, aur odd members chahiye
+Production me etcd akela nahi chalta, 3 ya 5 copies (members) ka cluster hota hai. 
+Ye Raft naam ka algorithm use karte hain:
+Ek member leader banta hai, baaki followers.
+Koi bhi likhai tab pakki hoti hai jab majority (quorum) sehmat ho.
+3 members me 1 fail ho sakta hai, 5 me 2.
+
+
+
+Ek zaroori security baat
+
+Secrets etcd me default me encrypted nahi, sirf base64 encoded hote hain.
+Koi etcd tak pahunch gaya to secrets padh sakta hai. Isliye real clusters me
+etcd access band rakhte hain aur "encryption at rest" on karte hain.
